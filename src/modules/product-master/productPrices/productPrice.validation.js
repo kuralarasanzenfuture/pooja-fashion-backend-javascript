@@ -14,11 +14,12 @@ const optionalNumberSchema = z
   .optional()
   .nullable()
   .transform((val) => {
-    if (val === null || val === undefined || val === '') return null;
+    if (val === undefined) return undefined;
+    if (val === null || val === '') return null;
     const num = Number(val);
     return isNaN(num) ? null : num;
   })
-  .refine((val) => val === null || val >= 0, {
+  .refine((val) => val === undefined || val === null || val >= 0, {
     message: 'Price must be greater than or equal to 0',
   });
 
@@ -34,6 +35,21 @@ const datetimeSchema = z
     { message: 'Invalid datetime format' }
   );
 
+const booleanPreprocess = (val) => {
+  if (val === 'true' || val === true || val === 1 || val === '1') return true;
+  if (val === 'false' || val === false || val === 0 || val === '0') return false;
+  return val;
+};
+
+const VALID_PRICE_TYPES = ['RETAIL', 'WHOLESALE', 'SPECIAL', 'ONLINE'];
+
+const priceTypeSchema = z.preprocess(
+  (val) => (typeof val === 'string' ? val.trim().toUpperCase() : val),
+  z.enum(VALID_PRICE_TYPES, {
+    errorMap: () => ({ message: 'price_type must be one of RETAIL, WHOLESALE, SPECIAL, ONLINE' }),
+  })
+);
+
 export const priceIdParamSchema = z.object({
   id: idSchema,
 });
@@ -44,15 +60,11 @@ export const variantIdParamSchema = z.object({
 
 export const createProductPriceSchema = z
   .object({
-    company_id: idSchema,
-    product_id: idSchema,
-    variant_id: idSchema,
-    price_type: z
-      .string()
-      .trim()
-      .min(1, 'Price type is required')
-      .max(30, 'Price type must not exceed 30 characters')
-      .toUpperCase(),
+    company_id: idSchema.optional(),
+    product_id: idSchema.optional(),
+    variant_id: idSchema.optional(),
+    variant_item_id: idSchema.optional().nullable(),
+    price_type: priceTypeSchema.default('RETAIL'),
     purchase_price: optionalNumberSchema.default(null),
     cost_price: optionalNumberSchema.default(null),
     mrp: optionalNumberSchema.default(null),
@@ -66,10 +78,18 @@ export const createProductPriceSchema = z
       .default('INR'),
     effective_from: datetimeSchema.default(null),
     effective_to: datetimeSchema.default(null),
-    is_active: z.boolean().optional().default(true),
+    is_active: z.preprocess(booleanPreprocess, z.boolean()).optional().default(true),
     reason: z.string().trim().max(255).optional().nullable().default(null),
   })
   .superRefine((data, ctx) => {
+    if (!data.variant_id && !data.variant_item_id) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['variant_id'],
+        message: 'Either variant_id or variant_item_id is required',
+      });
+    }
+
     // 1. effective_to must be after effective_from
     if (data.effective_from && data.effective_to) {
       const fromTime = new Date(data.effective_from).getTime();
@@ -112,13 +132,7 @@ export const createProductPriceSchema = z
 
 export const updateProductPriceSchema = z
   .object({
-    price_type: z
-      .string()
-      .trim()
-      .min(1)
-      .max(30)
-      .toUpperCase()
-      .optional(),
+    price_type: priceTypeSchema.optional(),
     purchase_price: optionalNumberSchema,
     cost_price: optionalNumberSchema,
     mrp: optionalNumberSchema,
@@ -132,7 +146,7 @@ export const updateProductPriceSchema = z
       .optional(),
     effective_from: datetimeSchema,
     effective_to: datetimeSchema,
-    is_active: z.boolean().optional(),
+    is_active: z.preprocess(booleanPreprocess, z.boolean()).optional(),
     reason: z.string().trim().max(255).optional().nullable(),
   })
   .superRefine((data, ctx) => {
@@ -176,15 +190,26 @@ export const updateProductPriceSchema = z
   });
 
 export const updatePriceStatusSchema = z.object({
-  is_active: z.boolean(),
+  is_active: z.preprocess(booleanPreprocess, z.boolean()),
   reason: z.string().trim().max(255).optional().nullable(),
 });
 
-export const getCurrentPriceQuerySchema = z.object({
-  variant_id: idSchema,
-  price_type: z.string().trim().toUpperCase().optional().default(PRICE_TYPES.RETAIL),
-  as_of: datetimeSchema,
-});
+export const getCurrentPriceQuerySchema = z
+  .object({
+    variant_id: idSchema.optional(),
+    variant_item_id: idSchema.optional(),
+    price_type: priceTypeSchema.optional().default(PRICE_TYPES.RETAIL),
+    as_of: datetimeSchema,
+  })
+  .superRefine((data, ctx) => {
+    if (!data.variant_id && !data.variant_item_id) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['variant_id'],
+        message: 'Either variant_id or variant_item_id is required',
+      });
+    }
+  });
 
 export const getProductPricesQuerySchema = z.object({
   page: z.coerce.number().int().positive().default(1),
@@ -197,7 +222,8 @@ export const getProductPricesQuerySchema = z.object({
   company_id: idSchema.optional(),
   product_id: idSchema.optional(),
   variant_id: idSchema.optional(),
-  price_type: z.string().trim().toUpperCase().optional(),
+  variant_item_id: idSchema.optional(),
+  price_type: priceTypeSchema.optional(),
   is_active: z
     .enum(['true', 'false', 'TRUE', 'FALSE'])
     .transform((val) => val.toLowerCase() === 'true')

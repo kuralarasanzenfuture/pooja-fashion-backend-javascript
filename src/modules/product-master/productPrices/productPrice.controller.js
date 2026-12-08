@@ -43,8 +43,8 @@ export const getProductPriceById = async (req, res, next) => {
  */
 export const getCurrentPrice = async (req, res, next) => {
   try {
-    const { variant_id, price_type, as_of } = req.query;
-    const price = await priceService.getCurrentActivePrice(variant_id, price_type, as_of);
+    const { variant_id, variant_item_id, price_type, as_of } = req.query;
+    const price = await priceService.getCurrentActivePrice(variant_id, price_type, as_of, variant_item_id);
     return sendSuccess(res, price, 'Current product price retrieved successfully');
   } catch (error) {
     next(error);

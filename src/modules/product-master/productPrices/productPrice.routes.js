@@ -11,6 +11,7 @@ import {
   getPriceHistoryByPriceId,
 } from './productPrice.controller.js';
 import { validate } from '../../../middlewares/validation.middleware.js';
+import { verifyToken } from '../../../middlewares/auth.middleware.js';
 import {
   priceIdParamSchema,
   createProductPriceSchema,
@@ -61,6 +62,7 @@ router.get(
 // POST /api/product-prices - Create new price
 router.post(
   '/',
+  verifyToken,
   validate(createProductPriceSchema, 'body'),
   createProductPrice
 );
@@ -68,6 +70,7 @@ router.post(
 // PUT /api/product-prices/:id - Update price (records audit trail)
 router.put(
   '/:id',
+  verifyToken,
   validate(priceIdParamSchema, 'params'),
   validate(updateProductPriceSchema, 'body'),
   updateProductPrice
@@ -76,6 +79,7 @@ router.put(
 // PATCH /api/product-prices/:id/status - Toggle active status
 router.patch(
   '/:id/status',
+  verifyToken,
   validate(priceIdParamSchema, 'params'),
   validate(updatePriceStatusSchema, 'body'),
   updateProductPriceStatus
@@ -84,6 +88,7 @@ router.patch(
 // DELETE /api/product-prices/:id - Delete price
 router.delete(
   '/:id',
+  verifyToken,
   validate(priceIdParamSchema, 'params'),
   deleteProductPrice
 );

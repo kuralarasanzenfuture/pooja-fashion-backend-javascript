@@ -16,15 +16,17 @@ import {
 
 describe('Product Master: Product Barcodes Unit Tests', () => {
   describe('generateInternalBarcode', () => {
-    it('should generate numeric retail barcode with 890 GS1 prefix', () => {
+    it('should generate internal barcode with INT prefix', () => {
       const barcode = generateInternalBarcode(1, 10);
-      expect(barcode.startsWith('890')).toBe(true);
-      expect(/^\d+$/.test(barcode)).toBe(true);
-      expect(barcode.length).toBeGreaterThanOrEqual(12);
+      expect(barcode.startsWith('INT')).toBe(true);
+      expect(barcode).toContain('001');
+      expect(barcode).toContain('00010');
+      expect(barcode.length).toBeGreaterThanOrEqual(14);
     });
 
     it('should pad company and variant IDs correctly', () => {
       const barcode = generateInternalBarcode(5, 42);
+      expect(barcode.startsWith('INT')).toBe(true);
       expect(barcode).toContain('005');
       expect(barcode).toContain('00042');
     });

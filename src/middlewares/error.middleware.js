@@ -13,7 +13,13 @@ export const errorHandler = (err, req, res, next) => {
     errorType = 'DUPLICATE_RECORD_ERROR';
     const detail = err.detail || '';
     const constraint = err.constraint || '';
-    if (constraint.includes('name') || detail.includes('role_name') || detail.includes('name')) {
+    if (constraint.includes('sku') || detail.includes('sku')) {
+      status = 409;
+      message = 'Duplicate SKU: A product with this SKU already exists';
+    } else if (constraint.includes('barcode') || detail.includes('barcode')) {
+      status = 409;
+      message = 'Duplicate barcode: A product with this barcode already exists';
+    } else if (constraint.includes('name') || detail.includes('role_name') || detail.includes('name')) {
       message = 'A role with this name already exists';
     } else if (constraint.includes('code') || detail.includes('role_code') || detail.includes('code')) {
       message = 'A role with this code already exists';
@@ -63,6 +69,10 @@ export const errorHandler = (err, req, res, next) => {
     errorType = 'AUTHORIZATION_ERROR';
   } else if (err.name === 'NotFoundError' || status === 404) {
     errorType = 'NOT_FOUND_ERROR';
+  } else if (err.name === 'ConflictError' || status === 409) {
+    errorType = 'CONFLICT_ERROR';
+  } else if (err.name === 'UnprocessableEntityError' || status === 422) {
+    errorType = 'UNPROCESSABLE_ENTITY_ERROR';
   }
 
   // Route to centralized API error logger

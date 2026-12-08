@@ -16,12 +16,13 @@ const BASE_BARCODE_SELECT = `
     p.product_code,
     p.product_name,
     p.category_id,
-    pv.sku AS variant_sku,
+    def_item.item_id AS default_item_id,
+    COALESCE(def_item.sku, pv.variant_code) AS variant_sku,
     pv.variant_name,
     pv.variant_code,
-    pv.weight,
-    pv.track_stock,
-    pv.allow_negative_stock,
+    NULL::numeric AS weight,
+    COALESCE(def_item.track_stock, p.track_stock, TRUE) AS track_stock,
+    COALESCE(def_item.allow_negative_stock, p.allow_negative_stock, FALSE) AS allow_negative_stock,
     s.size_name,
     s.size_code,
     col.color_name,
@@ -31,15 +32,28 @@ const BASE_BARCODE_SELECT = `
     m.material_code,
     u.unit_name,
     u.unit_code,
-    u.symbol AS unit_symbol
+    u.unit_code AS unit_symbol
   FROM product_barcodes pb
   JOIN companies c ON pb.company_id = c.id
   JOIN products p ON pb.product_id = p.id
   JOIN product_variants pv ON pb.variant_id = pv.id
-  LEFT JOIN sizes s ON pv.size_id = s.id
+  LEFT JOIN LATERAL (
+    SELECT 
+      pvi.id AS item_id,
+      pvi.sku,
+      pvi.size_id,
+      pvi.unit_id,
+      pvi.track_stock,
+      pvi.allow_negative_stock
+    FROM product_variant_items pvi
+    WHERE pvi.variant_id = pv.id
+    ORDER BY pvi.is_default DESC, pvi.id ASC
+    LIMIT 1
+  ) def_item ON TRUE
+  LEFT JOIN sizes s ON def_item.size_id = s.id
   LEFT JOIN colors col ON pv.color_id = col.id
   LEFT JOIN materials m ON pv.material_id = m.id
-  JOIN units u ON pv.unit_id = u.id
+  LEFT JOIN units u ON COALESCE(def_item.unit_id, p.default_unit_id) = u.id
 `;
 
 /**
@@ -95,7 +109,7 @@ export const findAll = async ({
 
   if (search) {
     conditions.push(
-      `(pb.barcode ILIKE $${paramIndex} OR pv.sku ILIKE $${paramIndex} OR p.product_name ILIKE $${paramIndex})`
+      `(pb.barcode ILIKE $${paramIndex} OR p.product_name ILIKE $${paramIndex} OR p.product_code ILIKE $${paramIndex} OR pv.variant_name ILIKE $${paramIndex} OR pv.variant_code ILIKE $${paramIndex} OR EXISTS (SELECT 1 FROM product_variant_items pvi WHERE pvi.variant_id = pv.id AND pvi.sku ILIKE $${paramIndex}))`
     );
     values.push(`%${search}%`);
     paramIndex++;
@@ -192,8 +206,8 @@ export const findByVariantId = async (variantId, { isActive = null } = {}) => {
 /**
  * Check if barcode string already exists for this company
  */
-export const existsByBarcode = async (companyId, barcode, excludeId = null) => {
-  const pool = getPool();
+export const existsByBarcode = async (companyId, barcode, excludeId = null, client = null) => {
+  const runner = client || getPool();
   let query = `
     SELECT 1 FROM product_barcodes
     WHERE company_id = $1 AND barcode = $2
@@ -205,8 +219,48 @@ export const existsByBarcode = async (companyId, barcode, excludeId = null) => {
     values.push(excludeId);
   }
 
-  const result = await pool.query(query, values);
+  const result = await runner.query(query, values);
   return result.rowCount > 0;
+};
+
+/**
+ * Check whether a variant already has a primary barcode
+ */
+export const hasPrimaryBarcode = async (variantId, client = null) => {
+  const runner = client || getPool();
+  const result = await runner.query(
+    'SELECT 1 FROM product_barcodes WHERE variant_id = $1 AND is_primary = TRUE LIMIT 1',
+    [variantId]
+  );
+  return result.rowCount > 0;
+};
+
+/**
+ * Find variants lacking any barcode (for bulk auto-generation)
+ */
+export const findVariantsWithoutBarcodes = async ({ companyId = null, productId = null } = {}, client = null) => {
+  const runner = client || getPool();
+  const conditions = [
+    'NOT EXISTS (SELECT 1 FROM product_barcodes pb WHERE pb.variant_id = pv.id)',
+  ];
+  const values = [];
+  let idx = 1;
+  if (companyId) {
+    conditions.push(`pv.company_id = $${idx++}`);
+    values.push(companyId);
+  }
+  if (productId) {
+    conditions.push(`pv.product_id = $${idx++}`);
+    values.push(productId);
+  }
+  const query = `
+    SELECT pv.id, pv.company_id, pv.product_id, pv.variant_code, pv.variant_name
+    FROM product_variants pv
+    WHERE ${conditions.join(' AND ')}
+    ORDER BY pv.id ASC
+  `;
+  const result = await runner.query(query, values);
+  return result.rows;
 };
 
 /**
@@ -336,6 +390,8 @@ export default {
   findByBarcode,
   findByVariantId,
   existsByBarcode,
+  hasPrimaryBarcode,
+  findVariantsWithoutBarcodes,
   clearPrimary,
   create,
   update,

@@ -1,10 +1,13 @@
 # Discounts API Documentation
 
-Module responsible for promotional campaigns, coupon slabs, and discount calculations (`034_discounts.sql`). Supports percentage and fixed amount discounts, maximum discount caps, volume purchase minimum quantity thresholds, and real-time POS discount evaluation.
+Module responsible for promotional campaigns, coupon slabs, and discount calculations (`034_discounts.sql`). Supports percentage and fixed amount discounts, maximum discount caps, volume purchase minimum quantity thresholds, campaign start/end windows, priority & stacking evaluation, strict JWT multi-tenancy, and audit logging.
 
 ## Base URLs
 - `/api/discounts`
+- `/api/v1/discounts`
 - `/api/product-master/discounts`
+
+*All endpoints require `Authorization: Bearer <token>` header.*
 
 ---
 
@@ -12,40 +15,60 @@ Module responsible for promotional campaigns, coupon slabs, and discount calcula
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/discounts` | List discounts with search, filters, pagination |
+| `GET` | `/api/discounts` | List discounts with search, campaign status filters, & pagination |
+| `GET` | `/api/discounts/all` | List all discounts without pagination (for dropdowns / POS selectors) |
+| `GET` | `/api/discounts/stats` | Get aggregate campaign counts and discount metrics |
+| `GET` | `/api/discounts/check-name` | Check whether a discount name already exists in company scope |
+| `GET` | `/api/discounts/check-code` | Check whether a discount code already exists in company scope |
+| `GET` | `/api/discounts/company/:companyId` | List all discounts belonging to a specific company |
+| `GET` | `/api/discounts/code/:companyId/:discountCode` | Fetch discount by company ID and discount code |
+| `GET` | `/api/discounts/code/:discountCode` | Fetch discount by code in authenticated user's company scope |
 | `GET` | `/api/discounts/:id` | Get single discount by ID |
-| `POST` | `/api/discounts` | Create custom discount campaign |
+| `POST` | `/api/discounts` | Create custom discount campaign (auto-generates code if omitted) |
 | `PUT` | `/api/discounts/:id` | Update discount details |
-| `PATCH`| `/api/discounts/:id/status` | Toggle discount active status |
-| `DELETE`| `/api/discounts/:id` | Delete discount (checks if in use) |
-| `POST` | `/api/discounts/seed/:companyId` | Seed standard retail promotional discounts |
-| `POST` | `/api/discounts/calculate` | Real-time POS discount deduction & savings calculator |
+| `PATCH` | `/api/discounts/:id/status` | Toggle discount active status |
+| `DELETE` | `/api/discounts/:id` | Delete discount (checks if referenced by `product_discounts`) |
+| `POST` | `/api/discounts/seed-defaults` | Seed standard retail promotional discounts for user's company |
+| `POST` | `/api/discounts/seed/:companyId` | Seed standard retail promotional discounts for specific company |
+| `POST` | `/api/discounts/calculate` | Real-time POS discount deduction, caps, & multi-discount stacking calculator |
 
 ---
 
 ## 1. Seed Standard Promotional Discounts
-**`POST /api/discounts/seed/:companyId`**
+**`POST /api/discounts/seed-defaults`** or **`POST /api/discounts/seed/:companyId`**
 
-Seeds 5 standard retail promotional discounts:
-- `WELCOME10`: 10% off (max ₹500 cap)
-- `FLAT500`: Flat ₹500 off
-- `SEASON20`: 20% off (max ₹1,000 cap)
-- `FESTIVE25`: 25% off (max ₹1,500 cap)
-- `BULK15`: 15% off for 5+ items (max ₹2,500 cap, stackable)
+Seeds 8 standard retail promotional discounts:
+- `SUMMER10`: Summer Sale 10% (PERCENTAGE 10, Max ₹500 cap)
+- `FESTIVE15`: Festival Offer 15% (PERCENTAGE 15, Max ₹1,000 cap)
+- `SHIRT100`: Shirt Discount ₹100 (FIXED_AMOUNT 100, Min Qty: 1)
+- `BUY2GET10`: Buy 2 Get 10% Off (PERCENTAGE 10, Min Qty: 2, Max ₹300 cap)
+- `CLEARANCE20`: Clearance Sale 20% (PERCENTAGE 20, Max ₹2,000 cap)
+- `FLAT200`: Flat ₹200 Discount (FIXED_AMOUNT 200)
+- `KIDS5`: Kids Wear 5% Off (PERCENTAGE 5, Max ₹250 cap)
+- `FABRIC50`: Fabric Discount ₹50 (FIXED_AMOUNT 50, Min Qty: 2)
 
 ---
 
 ## 2. Calculate Discount (POS Engine)
 **`POST /api/discounts/calculate`**
 
-Evaluates discounts against checkout line items or cart amounts.
+Evaluates single or stacked discounts against checkout line items or cart amounts using `discount_id`, `discount_code`, `discount_ids` array (honoring `priority` and `is_stackable`), or direct parameters.
 
-### Request Body (By Discount ID)
+### Request Body (By Discount ID or Code)
 ```json
 {
   "amount": 2000.00,
   "quantity": 2,
   "discount_id": "1"
+}
+```
+
+### Request Body (Stacked Discounts)
+```json
+{
+  "amount": 5000.00,
+  "quantity": 5,
+  "discount_ids": ["5", "1"]
 }
 ```
 
@@ -102,31 +125,15 @@ Evaluates discounts against checkout line items or cart amounts.
   "is_active": true
 }
 ```
+*Note: `discount_code` is optional and auto-generated from `discount_name` if omitted. `company_id` is resolved automatically from the authenticated JWT token.*
 
 ---
 
-## 4. List Discounts
-**`GET /api/discounts?company_id=1&page=1&limit=20&sort_by=priority&sort_order=desc`**
+## 4. List & Filter Discounts
+**`GET /api/discounts?company_id=1&campaign_status=ACTIVE&page=1&limit=20&sort_by=priority&sort_order=desc`**
 
----
-
-## 5. Update Discount
-**`PUT /api/discounts/:id`**
-
-```json
-{
-  "discount_name": "Flash Sale 30% Off (Extended)",
-  "maximum_discount": 2000.00
-}
-```
-
----
-
-## 6. Toggle Discount Status
-**`PATCH /api/discounts/:id/status`**
-
-```json
-{
-  "is_active": false
-}
-```
+Supports filtering by:
+- `discount_type`: `PERCENTAGE` | `FIXED_AMOUNT`
+- `campaign_status`: `ACTIVE` | `UPCOMING` | `EXPIRED` | `INACTIVE`
+- `currently_valid`: `true` | `false`
+- `is_active`, `is_stackable`, `as_of`, `search`

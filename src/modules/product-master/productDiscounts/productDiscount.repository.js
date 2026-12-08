@@ -19,7 +19,14 @@ const SELECT_PRODUCT_DISCOUNT_BASE = `
     p.product_name,
     p.product_code,
     pd.variant_id,
-    pv.sku AS variant_sku,
+    pv.variant_code,
+    (
+      SELECT pvi.sku
+      FROM product_variant_items pvi
+      WHERE pvi.variant_id = pv.id
+      ORDER BY pvi.is_default DESC, pvi.id ASC
+      LIMIT 1
+    ) AS variant_sku,
     pv.variant_name,
     pd.discount_id,
     d.discount_code,
@@ -224,7 +231,14 @@ export const resolveEffectiveDiscount = async (
       p.product_name,
       p.product_code,
       pd.variant_id,
-      pv.sku AS variant_sku,
+      pv.variant_code,
+      (
+        SELECT pvi.sku
+        FROM product_variant_items pvi
+        WHERE pvi.variant_id = pv.id
+        ORDER BY pvi.is_default DESC, pvi.id ASC
+        LIMIT 1
+      ) AS variant_sku,
       pv.variant_name,
       pd.discount_id,
       d.discount_code,

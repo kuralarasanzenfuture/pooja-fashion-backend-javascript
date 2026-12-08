@@ -15,8 +15,16 @@ const BASE_VARIANT_SELECT = `
     c.company_code,
     p.product_code,
     p.product_name,
-    sg.group_name AS size_group_name,
-    sg.group_code AS size_group_code,
+    p.default_unit_id,
+    def_item.id AS default_item_id,
+    COALESCE(def_item.sku, pv.variant_code) AS sku,
+    def_item.size_group_id,
+    def_item.size_id,
+    COALESCE(def_item.unit_id, p.default_unit_id) AS unit_id,
+    COALESCE(def_item.track_stock, p.track_stock, TRUE) AS track_stock,
+    COALESCE(def_item.allow_negative_stock, p.allow_negative_stock, FALSE) AS allow_negative_stock,
+    sg.size_group_name,
+    sg.size_group_code,
     s.size_name,
     s.size_code,
     col.color_name,
@@ -26,15 +34,155 @@ const BASE_VARIANT_SELECT = `
     m.material_code,
     u.unit_name,
     u.unit_code,
-    u.symbol AS unit_symbol
+    u.unit_code AS unit_symbol,
+    (
+      SELECT COUNT(*)::int
+      FROM product_variant_items pvi_cnt
+      WHERE pvi_cnt.variant_id = pv.id
+    ) AS items_count,
+    (
+      SELECT COALESCE(
+        json_agg(
+          json_build_object(
+            'id', pvi_all.id,
+            'sku', pvi_all.sku,
+            'size_group_id', pvi_all.size_group_id,
+            'size_id', pvi_all.size_id,
+            'size_name', s_all.size_name,
+            'size_code', s_all.size_code,
+            'unit_id', pvi_all.unit_id,
+            'unit_name', u_all.unit_name,
+            'unit_code', u_all.unit_code,
+            'is_default', pvi_all.is_default,
+            'is_active', pvi_all.is_active
+          )
+          ORDER BY pvi_all.is_default DESC, pvi_all.id ASC
+        ),
+        '[]'::json
+      )
+      FROM product_variant_items pvi_all
+      LEFT JOIN sizes s_all ON s_all.id = pvi_all.size_id
+      LEFT JOIN units u_all ON u_all.id = pvi_all.unit_id
+      WHERE pvi_all.variant_id = pv.id
+    ) AS sizes_summary,
+    (
+      SELECT pi.image_url
+      FROM product_images pi
+      WHERE pi.product_id = pv.product_id
+        AND (pi.variant_id = pv.id OR pi.variant_id IS NULL)
+        AND pi.is_active = TRUE
+      ORDER BY (CASE WHEN pi.variant_id = pv.id THEN 0 ELSE 1 END) ASC, pi.is_primary DESC, pi.display_order ASC, pi.id ASC
+      LIMIT 1
+    ) AS default_image,
+    (
+      SELECT COUNT(*)::int
+      FROM product_images pi_cnt
+      WHERE pi_cnt.variant_id = pv.id AND pi_cnt.is_active = TRUE
+    ) AS images_count,
+    (
+      SELECT pb.barcode
+      FROM product_barcodes pb
+      WHERE pb.variant_id = pv.id AND pb.is_active = TRUE
+      ORDER BY pb.is_primary DESC, pb.id ASC
+      LIMIT 1
+    ) AS primary_barcode,
+    (
+      SELECT pb.barcode_type
+      FROM product_barcodes pb
+      WHERE pb.variant_id = pv.id AND pb.is_active = TRUE
+      ORDER BY pb.is_primary DESC, pb.id ASC
+      LIMIT 1
+    ) AS primary_barcode_type,
+    (
+      SELECT COUNT(*)::int
+      FROM product_barcodes pb
+      WHERE pb.variant_id = pv.id
+    ) AS barcode_count,
+    (
+      SELECT pp.selling_price
+      FROM product_prices pp
+      WHERE pp.variant_id = pv.id AND pp.price_type = 'RETAIL' AND pp.is_active = TRUE
+      ORDER BY pp.effective_from DESC, pp.id DESC
+      LIMIT 1
+    ) AS active_retail_price,
+    (
+      SELECT pp.selling_price
+      FROM product_prices pp
+      WHERE pp.variant_id = pv.id AND pp.price_type = 'WHOLESALE' AND pp.is_active = TRUE
+      ORDER BY pp.effective_from DESC, pp.id DESC
+      LIMIT 1
+    ) AS active_wholesale_price,
+    (
+      SELECT pp.mrp
+      FROM product_prices pp
+      WHERE pp.variant_id = pv.id AND pp.is_active = TRUE
+      ORDER BY (CASE WHEN pp.price_type = 'RETAIL' THEN 0 ELSE 1 END), pp.effective_from DESC, pp.id DESC
+      LIMIT 1
+    ) AS active_mrp,
+    (
+      SELECT pp.purchase_price
+      FROM product_prices pp
+      WHERE pp.variant_id = pv.id AND pp.is_active = TRUE
+      ORDER BY (CASE WHEN pp.price_type = 'RETAIL' THEN 0 ELSE 1 END), pp.effective_from DESC, pp.id DESC
+      LIMIT 1
+    ) AS active_purchase_price,
+    (
+      SELECT pp.cost_price
+      FROM product_prices pp
+      WHERE pp.variant_id = pv.id AND pp.is_active = TRUE
+      ORDER BY (CASE WHEN pp.price_type = 'RETAIL' THEN 0 ELSE 1 END), pp.effective_from DESC, pp.id DESC
+      LIMIT 1
+    ) AS active_cost_price,
+    (
+      SELECT pp.min_selling_price
+      FROM product_prices pp
+      WHERE pp.variant_id = pv.id AND pp.is_active = TRUE
+      ORDER BY (CASE WHEN pp.price_type = 'RETAIL' THEN 0 ELSE 1 END), pp.effective_from DESC, pp.id DESC
+      LIMIT 1
+    ) AS active_min_selling_price,
+    (
+      SELECT COUNT(*)::int
+      FROM product_prices pp
+      WHERE pp.variant_id = pv.id
+    ) AS price_count,
+    (
+      SELECT pt.tax_id
+      FROM product_taxes pt
+      WHERE pt.product_id = pv.product_id AND (pt.variant_id = pv.id OR pt.variant_id IS NULL) AND pt.is_active = TRUE
+      ORDER BY (CASE WHEN pt.variant_id = pv.id THEN 0 ELSE 1 END), pt.is_primary DESC, pt.id ASC
+      LIMIT 1
+    ) AS primary_tax_id,
+    (
+      SELECT t.tax_name
+      FROM product_taxes pt
+      JOIN taxes t ON t.id = pt.tax_id
+      WHERE pt.product_id = pv.product_id AND (pt.variant_id = pv.id OR pt.variant_id IS NULL) AND pt.is_active = TRUE
+      ORDER BY (CASE WHEN pt.variant_id = pv.id THEN 0 ELSE 1 END), pt.is_primary DESC, pt.id ASC
+      LIMIT 1
+    ) AS primary_tax_name,
+    (
+      SELECT t.rate
+      FROM product_taxes pt
+      JOIN taxes t ON t.id = pt.tax_id
+      WHERE pt.product_id = pv.product_id AND (pt.variant_id = pv.id OR pt.variant_id IS NULL) AND pt.is_active = TRUE
+      ORDER BY (CASE WHEN pt.variant_id = pv.id THEN 0 ELSE 1 END), pt.is_primary DESC, pt.id ASC
+      LIMIT 1
+    ) AS primary_tax_rate
   FROM product_variants pv
   JOIN companies c ON pv.company_id = c.id
   JOIN products p ON pv.product_id = p.id
-  LEFT JOIN size_groups sg ON pv.size_group_id = sg.id
-  LEFT JOIN sizes s ON pv.size_id = s.id
+  LEFT JOIN LATERAL (
+    SELECT *
+    FROM product_variant_items pvi
+    WHERE pvi.variant_id = pv.id
+    ORDER BY pvi.is_default DESC, pvi.id ASC
+    LIMIT 1
+  ) def_item ON TRUE
+  LEFT JOIN size_groups sg ON def_item.size_group_id = sg.id
+  LEFT JOIN sizes s ON def_item.size_id = s.id
   LEFT JOIN colors col ON pv.color_id = col.id
   LEFT JOIN materials m ON pv.material_id = m.id
-  JOIN units u ON pv.unit_id = u.id
+  LEFT JOIN units u ON COALESCE(def_item.unit_id, p.default_unit_id) = u.id
 `;
 
 /**
@@ -55,8 +203,10 @@ export const findAll = async ({
   trackStock,
   allowNegativeStock,
   isActive,
-  sortBy = 'sku',
-  sortOrder = 'ASC',
+  hasBarcode,
+  hasPrice,
+  sortBy = 'id',
+  sortOrder = 'DESC',
 } = {}) => {
   const pool = getPool();
   const conditions = [];
@@ -74,12 +224,16 @@ export const findAll = async ({
   }
 
   if (sizeGroupId !== undefined && sizeGroupId !== null) {
-    conditions.push(`pv.size_group_id = $${paramIndex++}`);
+    conditions.push(
+      `EXISTS (SELECT 1 FROM product_variant_items pvi WHERE pvi.variant_id = pv.id AND pvi.size_group_id = $${paramIndex++})`
+    );
     values.push(sizeGroupId);
   }
 
   if (sizeId !== undefined && sizeId !== null) {
-    conditions.push(`pv.size_id = $${paramIndex++}`);
+    conditions.push(
+      `EXISTS (SELECT 1 FROM product_variant_items pvi WHERE pvi.variant_id = pv.id AND pvi.size_id = $${paramIndex++})`
+    );
     values.push(sizeId);
   }
 
@@ -94,7 +248,9 @@ export const findAll = async ({
   }
 
   if (unitId !== undefined && unitId !== null) {
-    conditions.push(`pv.unit_id = $${paramIndex++}`);
+    conditions.push(
+      `EXISTS (SELECT 1 FROM product_variant_items pvi WHERE pvi.variant_id = pv.id AND pvi.unit_id = $${paramIndex++})`
+    );
     values.push(unitId);
   }
 
@@ -104,12 +260,16 @@ export const findAll = async ({
   }
 
   if (trackStock !== undefined && trackStock !== null) {
-    conditions.push(`pv.track_stock = $${paramIndex++}`);
+    conditions.push(
+      `EXISTS (SELECT 1 FROM product_variant_items pvi WHERE pvi.variant_id = pv.id AND pvi.track_stock = $${paramIndex++})`
+    );
     values.push(trackStock);
   }
 
   if (allowNegativeStock !== undefined && allowNegativeStock !== null) {
-    conditions.push(`pv.allow_negative_stock = $${paramIndex++}`);
+    conditions.push(
+      `EXISTS (SELECT 1 FROM product_variant_items pvi WHERE pvi.variant_id = pv.id AND pvi.allow_negative_stock = $${paramIndex++})`
+    );
     values.push(allowNegativeStock);
   }
 
@@ -118,9 +278,21 @@ export const findAll = async ({
     values.push(isActive);
   }
 
+  if (hasBarcode === true) {
+    conditions.push(`EXISTS (SELECT 1 FROM product_barcodes pb WHERE pb.variant_id = pv.id AND pb.is_active = TRUE)`);
+  } else if (hasBarcode === false) {
+    conditions.push(`NOT EXISTS (SELECT 1 FROM product_barcodes pb WHERE pb.variant_id = pv.id AND pb.is_active = TRUE)`);
+  }
+
+  if (hasPrice === true) {
+    conditions.push(`EXISTS (SELECT 1 FROM product_prices pp WHERE pp.variant_id = pv.id AND pp.is_active = TRUE)`);
+  } else if (hasPrice === false) {
+    conditions.push(`NOT EXISTS (SELECT 1 FROM product_prices pp WHERE pp.variant_id = pv.id AND pp.is_active = TRUE)`);
+  }
+
   if (search) {
     conditions.push(
-      `(pv.sku ILIKE $${paramIndex} OR pv.variant_name ILIKE $${paramIndex} OR pv.variant_code ILIKE $${paramIndex} OR pv.model_no ILIKE $${paramIndex} OR pv.style_code ILIKE $${paramIndex})`
+      `(pv.variant_name ILIKE $${paramIndex} OR pv.variant_code ILIKE $${paramIndex} OR pv.model_no ILIKE $${paramIndex} OR pv.style_code ILIKE $${paramIndex} OR p.product_name ILIKE $${paramIndex} OR p.product_code ILIKE $${paramIndex} OR col.color_name ILIKE $${paramIndex} OR m.material_name ILIKE $${paramIndex} OR EXISTS (SELECT 1 FROM product_variant_items pvi WHERE pvi.variant_id = pv.id AND pvi.sku ILIKE $${paramIndex}) OR EXISTS (SELECT 1 FROM product_barcodes pb WHERE pb.variant_id = pv.id AND pb.barcode ILIKE $${paramIndex}))`
     );
     values.push(`%${search}%`);
     paramIndex++;
@@ -130,34 +302,36 @@ export const findAll = async ({
 
   const allowedSortColumns = {
     id: 'pv.id',
-    sku: 'pv.sku',
+    sku: 'COALESCE(def_item.sku, pv.variant_code)',
     variant_code: 'pv.variant_code',
     variant_name: 'pv.variant_name',
     product_id: 'pv.product_id',
-    size_group_id: 'pv.size_group_id',
-    size_id: 'pv.size_id',
     color_id: 'pv.color_id',
     material_id: 'pv.material_id',
-    unit_id: 'pv.unit_id',
-    weight: 'pv.weight',
+    selling_price: `(SELECT pp.selling_price FROM product_prices pp WHERE pp.variant_id = pv.id AND pp.is_active = TRUE ORDER BY CASE WHEN pp.price_type = 'RETAIL' THEN 0 ELSE 1 END, pp.effective_from DESC LIMIT 1)`,
+    mrp: `(SELECT pp.mrp FROM product_prices pp WHERE pp.variant_id = pv.id AND pp.is_active = TRUE ORDER BY CASE WHEN pp.price_type = 'RETAIL' THEN 0 ELSE 1 END, pp.effective_from DESC LIMIT 1)`,
     is_default: 'pv.is_default',
     is_active: 'pv.is_active',
     created_at: 'pv.created_at',
   };
 
-  const orderColumn = allowedSortColumns[sortBy] || 'pv.sku';
-  const direction = sortOrder.toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
+  const orderColumn = allowedSortColumns[sortBy] || 'pv.id';
+  const direction = sortOrder.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 
   const countQuery = `
-    SELECT COUNT(*) AS total
+    SELECT COUNT(pv.id) AS total
     FROM product_variants pv
+    JOIN companies c ON pv.company_id = c.id
+    JOIN products p ON pv.product_id = p.id
+    LEFT JOIN colors col ON pv.color_id = col.id
+    LEFT JOIN materials m ON pv.material_id = m.id
     ${whereClause}
   `;
 
   const dataQuery = `
-    ${BASE_PRODUCT_VARIANT_SELECT || BASE_VARIANT_SELECT}
+    ${BASE_VARIANT_SELECT}
     ${whereClause}
-    ORDER BY ${orderColumn} ${direction}, pv.id ASC
+    ORDER BY ${orderColumn} ${direction} NULLS LAST, pv.id DESC
     LIMIT $${paramIndex++} OFFSET $${paramIndex++}
   `;
 
@@ -184,16 +358,19 @@ export const findById = async (id, client = null) => {
 };
 
 /**
- * Find product variant by company ID and SKU
+ * Find product variant by company ID and SKU (resolves via product_variant_items)
  */
 export const findBySku = async (companyId, sku) => {
   const pool = getPool();
   const query = `
-    ${BASE_VARIANT_SELECT}
-    WHERE pv.company_id = $1 AND LOWER(pv.sku) = LOWER($2)
+    SELECT variant_id
+    FROM product_variant_items
+    WHERE company_id = $1 AND LOWER(sku) = LOWER($2)
+    LIMIT 1
   `;
-  const result = await pool.query(query, [companyId, sku]);
-  return result.rows[0] || null;
+  const res = await pool.query(query, [companyId, sku]);
+  if (!res.rows[0]) return null;
+  return findById(res.rows[0].variant_id);
 };
 
 /**
@@ -212,30 +389,158 @@ export const findByProductId = async (productId, { isActive = null } = {}) => {
   const query = `
     ${BASE_VARIANT_SELECT}
     WHERE ${conditions.join(' AND ')}
-    ORDER BY pv.is_default DESC, pv.sku ASC
+    ORDER BY pv.is_default DESC, pv.id ASC
   `;
   const result = await pool.query(query, values);
   return result.rows;
 };
 
 /**
- * Check if SKU already exists for this company
+ * Fetch complete composite details for a variant (Items, Prices, Price History, Barcodes, Images, Taxes)
  */
-export const existsBySku = async (companyId, sku, excludeId = null) => {
-  const pool = getPool();
+export const findFullVariantById = async (id, client = null) => {
+  const db = client || getPool();
+  const variant = await findById(id, db);
+  if (!variant) return null;
+
+  const [itemsRes, barcodesRes, pricesRes, historyRes, imagesRes, taxesRes] = await Promise.all([
+    db.query(
+      `
+      SELECT
+        pvi.*,
+        sg.size_group_name,
+        sg.size_group_code,
+        s.size_name,
+        s.size_code,
+        u.unit_name,
+        u.unit_code,
+        u.unit_code AS unit_symbol
+      FROM product_variant_items pvi
+      LEFT JOIN size_groups sg ON pvi.size_group_id = sg.id
+      LEFT JOIN sizes s ON pvi.size_id = s.id
+      JOIN units u ON pvi.unit_id = u.id
+      WHERE pvi.variant_id = $1
+      ORDER BY pvi.is_default DESC, pvi.id ASC
+      `,
+      [id]
+    ),
+    db.query(
+      `
+      SELECT pb.*
+      FROM product_barcodes pb
+      WHERE pb.variant_id = $1
+      ORDER BY pb.is_primary DESC, pb.id ASC
+      `,
+      [id]
+    ),
+    db.query(
+      `
+      SELECT
+        pp.*,
+        pvi.sku AS variant_sku,
+        pvi.size_id,
+        s.size_name,
+        s.size_code,
+        u.unit_name,
+        u.unit_code,
+        u_creator.username AS created_by_name,
+        u_updater.username AS updated_by_name
+      FROM product_prices pp
+      LEFT JOIN product_variant_items pvi ON pp.variant_item_id = pvi.id
+      LEFT JOIN sizes s ON pvi.size_id = s.id
+      LEFT JOIN units u ON pvi.unit_id = u.id
+      LEFT JOIN users u_creator ON pp.created_by = u_creator.id
+      LEFT JOIN users u_updater ON pp.updated_by = u_updater.id
+      WHERE pp.variant_id = $1
+      ORDER BY pp.is_active DESC, pp.effective_from DESC, pp.id DESC
+      `,
+      [id]
+    ),
+    db.query(
+      `
+      SELECT
+        pph.*,
+        u.username AS changed_by_name
+      FROM product_price_history pph
+      LEFT JOIN users u ON pph.changed_by = u.id
+      WHERE pph.variant_id = $1
+      ORDER BY pph.changed_at DESC, pph.id DESC
+      LIMIT 50
+      `,
+      [id]
+    ),
+    db.query(
+      `
+      SELECT pi.*
+      FROM product_images pi
+      WHERE pi.variant_id = $1
+      ORDER BY pi.is_primary DESC, pi.display_order ASC, pi.id ASC
+      `,
+      [id]
+    ),
+    db.query(
+      `
+      SELECT
+        pt.*,
+        t.tax_code,
+        t.tax_name,
+        t.tax_type,
+        t.rate,
+        t.cgst_rate,
+        t.sgst_rate,
+        t.igst_rate,
+        t.cess_rate,
+        t.is_inclusive
+      FROM product_taxes pt
+      JOIN taxes t ON pt.tax_id = t.id
+      WHERE pt.product_id = $1 AND (pt.variant_id = $2 OR pt.variant_id IS NULL)
+      ORDER BY (CASE WHEN pt.variant_id = $2 THEN 0 ELSE 1 END) ASC, pt.is_primary DESC, pt.id ASC
+      `,
+      [variant.product_id, id]
+    ),
+  ]);
+
+  return {
+    variant,
+    items: itemsRes.rows,
+    barcodes: barcodesRes.rows,
+    prices: pricesRes.rows,
+    priceHistory: historyRes.rows,
+    images: imagesRes.rows,
+    taxes: taxesRes.rows,
+  };
+};
+
+/**
+ * Check if SKU already exists for this company in product_variant_items
+ */
+export const existsBySku = async (companyId, sku, excludeItemId = null, client = null) => {
+  const runner = client || getPool();
   let query = `
-    SELECT 1 FROM product_variants 
+    SELECT 1 FROM product_variant_items 
     WHERE company_id = $1 AND LOWER(sku) = LOWER($2)
   `;
   const values = [companyId, sku];
 
-  if (excludeId) {
+  if (excludeItemId) {
     query += ' AND id <> $3';
-    values.push(excludeId);
+    values.push(excludeItemId);
   }
 
-  const result = await pool.query(query, values);
+  const result = await runner.query(query, values);
   return result.rowCount > 0;
+};
+
+/**
+ * Count variants for a product
+ */
+export const countByProductId = async (productId, client = null) => {
+  const runner = client || getPool();
+  const res = await runner.query(
+    'SELECT COUNT(*)::int AS count FROM product_variants WHERE product_id = $1',
+    [productId]
+  );
+  return res.rows[0]?.count || 0;
 };
 
 /**
@@ -252,7 +557,7 @@ export const clearDefault = async (productId, client = null) => {
 };
 
 /**
- * Check dependent price histories referencing product variant
+ * Count dependent price histories & prices referencing product variant
  */
 export const countPriceHistories = async (variantId) => {
   const pool = getPool();
@@ -261,15 +566,19 @@ export const countPriceHistories = async (variantId) => {
     const result = await pool.query(query, [variantId]);
     return parseInt(result.rows[0]?.count || 0, 10);
   } catch (error) {
-    if (error.code === '42P01') {
-      return 0;
-    }
+    if (error.code === '42P01') return 0;
     throw error;
   }
 };
 
+export const countPrices = async (variantId) => {
+  const pool = getPool();
+  const result = await pool.query('SELECT COUNT(*)::int AS count FROM product_prices WHERE variant_id = $1', [variantId]);
+  return result.rows[0]?.count || 0;
+};
+
 /**
- * Create a new product variant
+ * Create a new product variant record (strictly product_variants columns)
  */
 export const create = async (data, client = null) => {
   const runner = client || getPool();
@@ -277,24 +586,17 @@ export const create = async (data, client = null) => {
     INSERT INTO product_variants (
       company_id,
       product_id,
-      sku,
       variant_code,
       variant_name,
-      size_group_id,
-      size_id,
       color_id,
       material_id,
-      unit_id,
       model_no,
       style_code,
-      weight,
-      track_stock,
-      allow_negative_stock,
       is_default,
       is_active,
       created_by
     ) VALUES (
-      $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18
+      $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
     )
     RETURNING id
   `;
@@ -302,21 +604,14 @@ export const create = async (data, client = null) => {
   const values = [
     data.company_id,
     data.product_id,
-    data.sku,
     data.variant_code || null,
     data.variant_name || null,
-    data.size_group_id || null,
-    data.size_id || null,
     data.color_id || null,
     data.material_id || null,
-    data.unit_id,
     data.model_no || null,
     data.style_code || null,
-    data.weight !== undefined ? data.weight : null,
-    data.track_stock !== undefined ? data.track_stock : true,
-    data.allow_negative_stock !== undefined ? data.allow_negative_stock : false,
-    data.is_default !== undefined ? data.is_default : false,
-    data.is_active !== undefined ? data.is_active : true,
+    data.is_default !== undefined ? Boolean(data.is_default) : false,
+    data.is_active !== undefined ? Boolean(data.is_active) : true,
     data.created_by || null,
   ];
 
@@ -325,7 +620,7 @@ export const create = async (data, client = null) => {
 };
 
 /**
- * Update an existing product variant
+ * Update an existing product variant record (strictly product_variants columns)
  */
 export const update = async (id, data, client = null) => {
   const runner = client || getPool();
@@ -336,19 +631,12 @@ export const update = async (id, data, client = null) => {
   const updatableColumns = [
     'company_id',
     'product_id',
-    'sku',
     'variant_code',
     'variant_name',
-    'size_group_id',
-    'size_id',
     'color_id',
     'material_id',
-    'unit_id',
     'model_no',
     'style_code',
-    'weight',
-    'track_stock',
-    'allow_negative_stock',
     'is_default',
     'is_active',
     'updated_by',
@@ -402,23 +690,31 @@ export const updateStatus = async (id, isActive, updatedBy = null) => {
 };
 
 /**
- * Delete product variant by ID
+ * Delete product variant and cleanup dependent child variant_items/barcodes/images/taxes cleanly
  */
-export const deleteById = async (id) => {
-  const pool = getPool();
+export const deleteById = async (id, client = null) => {
+  const runner = client || getPool();
+  await runner.query('DELETE FROM product_barcodes WHERE variant_id = $1', [id]);
+  await runner.query('DELETE FROM product_images WHERE variant_id = $1', [id]);
+  await runner.query('DELETE FROM product_taxes WHERE variant_id = $1', [id]);
+  await runner.query('DELETE FROM product_discounts WHERE variant_id = $1', [id]);
+  await runner.query('DELETE FROM product_variant_items WHERE variant_id = $1', [id]);
   const query = 'DELETE FROM product_variants WHERE id = $1 RETURNING *';
-  const result = await pool.query(query, [id]);
+  const result = await runner.query(query, [id]);
   return result.rows[0] || null;
 };
 
 export default {
   findAll,
   findById,
+  findFullVariantById,
   findBySku,
   findByProductId,
   existsBySku,
+  countByProductId,
   clearDefault,
   countPriceHistories,
+  countPrices,
   create,
   update,
   updateStatus,

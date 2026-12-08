@@ -2,6 +2,7 @@ import { getDatabasePool } from '../../../database/connection.js';
 import NotFoundError from '../../../shared/errors/NotFoundError.js';
 import BadRequestError from '../../../shared/errors/BadRequestError.js';
 import * as priceRepo from './productPrice.repository.js';
+import * as variantItemRepo from '../productVariantItems/productVariantItem.repository.js';
 import {
   toProductPriceDTO,
   toProductPricesDTO,
@@ -26,23 +27,54 @@ export const createProductPrice = async (data, userId = null) => {
   try {
     await client.query('BEGIN');
 
-    // 1. Verify relational hierarchy: company -> product -> variant
+    let resolvedCompanyId = data.company_id ? Number(data.company_id) : null;
+    let resolvedProductId = data.product_id ? Number(data.product_id) : null;
+    let resolvedVariantId = data.variant_id ? Number(data.variant_id) : null;
+    let resolvedItemId = data.variant_item_id ? Number(data.variant_item_id) : null;
+
+    if (resolvedItemId) {
+      const item = await variantItemRepo.findById(resolvedItemId, client);
+      if (!item) {
+        throw new NotFoundError(`Product variant item with ID ${resolvedItemId} not found`);
+      }
+      if (resolvedVariantId && Number(item.variant_id) !== resolvedVariantId) {
+        throw new BadRequestError('Variant item does not belong to the specified variant');
+      }
+      resolvedVariantId = Number(item.variant_id);
+      if (!resolvedProductId) resolvedProductId = Number(item.product_id);
+      if (!resolvedCompanyId) resolvedCompanyId = Number(item.company_id);
+    } else if (resolvedVariantId) {
+      const items = await variantItemRepo.findByVariantId(resolvedVariantId, client);
+      const defaultItem = items.find((it) => it.is_default) || items[0];
+      if (!defaultItem) {
+        throw new BadRequestError('Variant has no size/unit SKU item yet. Add a SKU item first.');
+      }
+      resolvedItemId = Number(defaultItem.id);
+      if (!resolvedProductId) resolvedProductId = Number(defaultItem.product_id);
+      if (!resolvedCompanyId) resolvedCompanyId = Number(defaultItem.company_id);
+    } else {
+      throw new BadRequestError('Either variant_id or variant_item_id is required');
+    }
+
+    // 1. Verify relational hierarchy: company -> product -> variant -> variant_item
     const isValidHierarchy = await priceRepo.verifyHierarchy(
-      data.company_id,
-      data.product_id,
-      data.variant_id,
+      resolvedCompanyId,
+      resolvedProductId,
+      resolvedVariantId,
+      resolvedItemId,
       client
     );
     if (!isValidHierarchy) {
-      throw new BadRequestError('Variant does not belong to the specified product and company');
+      throw new BadRequestError('Variant / SKU item does not belong to the specified product and company');
     }
 
     const effectiveFrom = data.effective_from || new Date().toISOString();
 
-    // 2. If new price is active, expire previous active prices for this variant & price_type
+    // 2. If new price is active, expire previous active prices for this variant item & price_type
     if (data.is_active !== false) {
       await priceRepo.expireOverlappingPrices(
-        data.variant_id,
+        resolvedVariantId,
+        resolvedItemId,
         data.price_type,
         effectiveFrom,
         client
@@ -53,6 +85,10 @@ export const createProductPrice = async (data, userId = null) => {
     const createdPrice = await priceRepo.createPrice(
       {
         ...data,
+        company_id: resolvedCompanyId,
+        product_id: resolvedProductId,
+        variant_id: resolvedVariantId,
+        variant_item_id: resolvedItemId,
         effective_from: effectiveFrom,
         created_by: userId,
       },
@@ -62,9 +98,9 @@ export const createProductPrice = async (data, userId = null) => {
     // 4. Create initial audit trail entry
     await priceRepo.createPriceHistory(
       {
-        company_id: data.company_id,
-        product_id: data.product_id,
-        variant_id: data.variant_id,
+        company_id: resolvedCompanyId,
+        product_id: resolvedProductId,
+        variant_id: resolvedVariantId,
         product_price_id: createdPrice.id,
         price_type: data.price_type,
         old_purchase_price: null,
@@ -116,9 +152,14 @@ export const getProductPriceById = async (id) => {
 /**
  * Resolves current active price for POS or billing
  */
-export const getCurrentActivePrice = async (variantId, priceType = 'RETAIL', asOf = null) => {
+export const getCurrentActivePrice = async (
+  variantId,
+  priceType = 'RETAIL',
+  asOf = null,
+  variantItemId = null
+) => {
   const asOfDate = asOf || new Date().toISOString();
-  const price = await priceRepo.findActivePrice(variantId, priceType, asOfDate);
+  const price = await priceRepo.findActivePrice(variantId, priceType, asOfDate, variantItemId);
   if (!price) {
     return null;
   }
@@ -141,13 +182,32 @@ export const updateProductPrice = async (id, data, userId = null) => {
 
     const { reason, ...updateFields } = data;
 
-    // Check if new price needs to expire other active prices
+    // Cross-validate merged values against pricing & date constraints
+    const effectiveFrom = updateFields.effective_from !== undefined ? updateFields.effective_from : existing.effective_from;
+    const effectiveTo = updateFields.effective_to !== undefined ? updateFields.effective_to : existing.effective_to;
+    if (effectiveFrom && effectiveTo && new Date(effectiveTo).getTime() <= new Date(effectiveFrom).getTime()) {
+      throw new BadRequestError('effective_to must be after effective_from');
+    }
+
+    const nextMrp = updateFields.mrp !== undefined ? updateFields.mrp : (existing.mrp != null ? Number(existing.mrp) : null);
+    const nextSelling = updateFields.selling_price !== undefined ? updateFields.selling_price : (existing.selling_price != null ? Number(existing.selling_price) : null);
+    const nextMin = updateFields.min_selling_price !== undefined ? updateFields.min_selling_price : (existing.min_selling_price != null ? Number(existing.min_selling_price) : null);
+    if (nextMrp !== null && nextSelling !== null && nextSelling > nextMrp) {
+      throw new BadRequestError('selling_price cannot exceed mrp');
+    }
+    if (nextSelling !== null && nextMin !== null && nextMin > nextSelling) {
+      throw new BadRequestError('min_selling_price cannot exceed selling_price');
+    }
+
+    // Check if new price needs to expire other active prices for the same SKU item
     if (updateFields.effective_from && updateFields.is_active !== false) {
       await priceRepo.expireOverlappingPrices(
         existing.variant_id,
+        existing.variant_item_id,
         updateFields.price_type || existing.price_type,
         updateFields.effective_from,
-        client
+        client,
+        id
       );
     }
 

@@ -4,6 +4,7 @@ import {
   getBarcodeById,
   scanBarcode,
   getBarcodesByVariantId,
+  autoGenerateBarcode,
   createBarcode,
   updateBarcode,
   updateStatus,
@@ -11,8 +12,11 @@ import {
   deleteBarcode,
 } from './productBarcode.controller.js';
 import { validate } from '../../../middlewares/validation.middleware.js';
+import { verifyToken } from '../../../middlewares/auth.middleware.js';
+import { setApiContext } from '../../../middlewares/apiLogger.middleware.js';
 import {
   createProductBarcodeSchema,
+  autoGenerateBarcodeSchema,
   updateProductBarcodeSchema,
   updateStatusSchema,
   barcodeIdParamSchema,
@@ -40,15 +44,32 @@ router.get(
   getBarcodesByVariantId
 );
 
+// POST /api/product-master/product-barcodes/auto-generate - Backend auto-generation
+router.post(
+  '/auto-generate',
+  setApiContext({
+    module: 'PRODUCT_BARCODE',
+    category: 'PRODUCT MANAGEMENT',
+    subcategory: 'AUTO GENERATE BARCODE',
+    controller: 'productBarcodeController.autoGenerateBarcode',
+    service: 'productBarcodeService.autoGenerateBarcodes',
+    operation: 'Automatically generate unique GS1/Internal barcode on backend',
+  }),
+  verifyToken,
+  validate(autoGenerateBarcodeSchema, 'body'),
+  autoGenerateBarcode
+);
+
 // GET /api/product-master/product-barcodes/:id - Get barcode by ID
 router.get('/:id', validate(barcodeIdParamSchema, 'params'), getBarcodeById);
 
-// POST /api/product-master/product-barcodes - Create a new barcode
-router.post('/', validate(createProductBarcodeSchema, 'body'), createBarcode);
+// POST /api/product-master/product-barcodes - Create a new barcode (auto-generates if barcode omitted)
+router.post('/', verifyToken, validate(createProductBarcodeSchema, 'body'), createBarcode);
 
 // PUT /api/product-master/product-barcodes/:id - Update barcode
 router.put(
   '/:id',
+  verifyToken,
   validate(barcodeIdParamSchema, 'params'),
   validate(updateProductBarcodeSchema, 'body'),
   updateBarcode
@@ -57,6 +78,7 @@ router.put(
 // PATCH /api/product-master/product-barcodes/:id/status - Update active status
 router.patch(
   '/:id/status',
+  verifyToken,
   validate(barcodeIdParamSchema, 'params'),
   validate(updateStatusSchema, 'body'),
   updateStatus
@@ -65,11 +87,12 @@ router.patch(
 // POST /api/product-master/product-barcodes/:id/set-primary - Set barcode as primary
 router.post(
   '/:id/set-primary',
+  verifyToken,
   validate(barcodeIdParamSchema, 'params'),
   setPrimaryBarcode
 );
 
 // DELETE /api/product-master/product-barcodes/:id - Delete barcode
-router.delete('/:id', validate(barcodeIdParamSchema, 'params'), deleteBarcode);
+router.delete('/:id', verifyToken, validate(barcodeIdParamSchema, 'params'), deleteBarcode);
 
 export default router;

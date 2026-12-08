@@ -22,8 +22,21 @@ const SELECT_PRICE_BASE = `
     p.product_name,
     p.product_code,
     pp.variant_id,
-    pv.sku AS variant_sku,
+    pv.variant_code,
     pv.variant_name,
+    pp.variant_item_id,
+    pvi.sku AS variant_item_sku,
+    COALESCE(pvi.sku, (
+      SELECT pvi2.sku
+      FROM product_variant_items pvi2
+      WHERE pvi2.variant_id = pv.id
+      ORDER BY pvi2.is_default DESC, pvi2.id ASC
+      LIMIT 1
+    )) AS variant_sku,
+    s.size_name,
+    s.size_code,
+    u.unit_name,
+    u.unit_code,
     pp.price_type,
     pp.purchase_price,
     pp.cost_price,
@@ -44,6 +57,9 @@ const SELECT_PRICE_BASE = `
   JOIN companies c ON pp.company_id = c.id
   JOIN products p ON pp.product_id = p.id
   JOIN product_variants pv ON pp.variant_id = pv.id
+  LEFT JOIN product_variant_items pvi ON pp.variant_item_id = pvi.id
+  LEFT JOIN sizes s ON pvi.size_id = s.id
+  LEFT JOIN units u ON pvi.unit_id = u.id
   LEFT JOIN users u_creator ON pp.created_by = u_creator.id
   LEFT JOIN users u_updater ON pp.updated_by = u_updater.id
 `;
@@ -58,8 +74,15 @@ const SELECT_HISTORY_BASE = `
     p.product_name,
     p.product_code,
     pph.variant_id,
-    pv.sku AS variant_sku,
+    pv.variant_code,
     pv.variant_name,
+    (
+      SELECT pvi.sku
+      FROM product_variant_items pvi
+      WHERE pvi.variant_id = pv.id
+      ORDER BY pvi.is_default DESC, pvi.id ASC
+      LIMIT 1
+    ) AS variant_sku,
     pph.product_price_id,
     pph.price_type,
     pph.old_purchase_price,
@@ -82,10 +105,31 @@ const SELECT_HISTORY_BASE = `
 `;
 
 /**
- * Verifies relational integrity: company -> product -> variant
+ * Verifies relational integrity: company -> product -> variant (-> variant_item)
  */
-export const verifyHierarchy = async (companyId, productId, variantId, client = null) => {
+export const verifyHierarchy = async (
+  companyId,
+  productId,
+  variantId,
+  variantItemId = null,
+  client = null
+) => {
   const db = client || getPool();
+  if (variantItemId) {
+    const query = `
+      SELECT 1
+      FROM product_variant_items pvi
+      JOIN product_variants pv ON pvi.variant_id = pv.id
+      JOIN products p ON pv.product_id = p.id
+      WHERE pvi.id = $1
+        AND pvi.variant_id = $2
+        AND pv.product_id = $3
+        AND p.company_id = $4
+    `;
+    const result = await db.query(query, [variantItemId, variantId, productId, companyId]);
+    return result.rowCount > 0;
+  }
+
   const query = `
     SELECT 1
     FROM product_variants pv
@@ -105,6 +149,7 @@ export const createPrice = async (priceData, client = null) => {
     company_id,
     product_id,
     variant_id,
+    variant_item_id,
     price_type,
     purchase_price,
     cost_price,
@@ -123,6 +168,7 @@ export const createPrice = async (priceData, client = null) => {
       company_id,
       product_id,
       variant_id,
+      variant_item_id,
       price_type,
       purchase_price,
       cost_price,
@@ -135,7 +181,7 @@ export const createPrice = async (priceData, client = null) => {
       is_active,
       created_by,
       updated_by
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11, CURRENT_TIMESTAMP), $12, $13, $14, $14)
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12, CURRENT_TIMESTAMP), $13, $14, $15, $15)
     RETURNING id
   `;
 
@@ -143,6 +189,7 @@ export const createPrice = async (priceData, client = null) => {
     company_id,
     product_id,
     variant_id,
+    variant_item_id,
     price_type,
     purchase_price,
     cost_price,
@@ -171,51 +218,82 @@ export const findPriceById = async (id, client = null) => {
 };
 
 /**
- * Finds active price for variant and price type as of timestamp
+ * Finds active price for variant (and optional variant item SKU) and price type as of timestamp
  */
 export const findActivePrice = async (
   variantId,
   priceType = 'RETAIL',
   asOfDate = new Date().toISOString(),
+  variantItemId = null,
   client = null
 ) => {
   const db = client || getPool();
+  const conditions = [
+    'pp.price_type = $1',
+    'pp.is_active = TRUE',
+    'pp.effective_from <= $2',
+    '(pp.effective_to IS NULL OR pp.effective_to > $2)',
+  ];
+  const values = [priceType, asOfDate];
+  let idx = 3;
+
+  if (variantItemId) {
+    conditions.push(`pp.variant_item_id = $${idx++}`);
+    values.push(variantItemId);
+  }
+  if (variantId) {
+    conditions.push(`pp.variant_id = $${idx++}`);
+    values.push(variantId);
+  }
+
   const query = `
     ${SELECT_PRICE_BASE}
-    WHERE pp.variant_id = $1
-      AND pp.price_type = $2
-      AND pp.is_active = TRUE
-      AND pp.effective_from <= $3
-      AND (pp.effective_to IS NULL OR pp.effective_to > $3)
-    ORDER BY pp.effective_from DESC
+    WHERE ${conditions.join(' AND ')}
+    ORDER BY COALESCE(pvi.is_default, FALSE) DESC, pp.effective_from DESC, pp.id DESC
     LIMIT 1
   `;
-  const result = await db.query(query, [variantId, priceType, asOfDate]);
+  const result = await db.query(query, values);
   return result.rows[0] || null;
 };
 
 /**
- * Expires any existing active prices overlapping with the new effective_from
+ * Expires any existing active prices overlapping with the new effective_from (scoped per variant_item_id when provided)
  */
 export const expireOverlappingPrices = async (
   variantId,
+  variantItemId,
   priceType,
   newEffectiveFrom,
-  client = null
+  client = null,
+  excludePriceId = null
 ) => {
   const db = client || getPool();
+  const values = [variantId, priceType, newEffectiveFrom];
+  let extra = '';
+  let idx = 4;
+
+  if (variantItemId) {
+    extra += ` AND variant_item_id = $${idx++}`;
+    values.push(variantItemId);
+  }
+  if (excludePriceId) {
+    extra += ` AND id != $${idx++}`;
+    values.push(excludePriceId);
+  }
+
   const query = `
     UPDATE product_prices
     SET effective_to = $3,
         updated_at = CURRENT_TIMESTAMP
     WHERE variant_id = $1
       AND price_type = $2
+      ${extra}
       AND is_active = TRUE
       AND (effective_to IS NULL OR effective_to > $3)
       AND effective_from < $3
     RETURNING id, effective_to
   `;
-  const result = await db.query(query, [variantId, priceType, newEffectiveFrom]);
+  const result = await db.query(query, values);
   return result.rows;
 };
 
@@ -233,6 +311,7 @@ export const findPrices = async (filters = {}) => {
     company_id,
     product_id,
     variant_id,
+    variant_item_id,
     price_type,
     is_active,
     currency_code,
@@ -257,6 +336,11 @@ export const findPrices = async (filters = {}) => {
     values.push(variant_id);
   }
 
+  if (variant_item_id) {
+    conditions.push(`pp.variant_item_id = $${paramIndex++}`);
+    values.push(variant_item_id);
+  }
+
   if (price_type) {
     conditions.push(`pp.price_type = $${paramIndex++}`);
     values.push(price_type);
@@ -274,7 +358,7 @@ export const findPrices = async (filters = {}) => {
 
   if (search) {
     conditions.push(
-      `(p.product_name ILIKE $${paramIndex} OR p.product_code ILIKE $${paramIndex} OR pv.sku ILIKE $${paramIndex} OR pv.variant_name ILIKE $${paramIndex} OR pp.price_type ILIKE $${paramIndex})`
+      `(p.product_name ILIKE $${paramIndex} OR p.product_code ILIKE $${paramIndex} OR pvi.sku ILIKE $${paramIndex} OR pv.variant_code ILIKE $${paramIndex} OR pv.variant_name ILIKE $${paramIndex} OR pp.price_type ILIKE $${paramIndex})`
     );
     values.push(`%${search}%`);
     paramIndex++;
@@ -289,6 +373,7 @@ export const findPrices = async (filters = {}) => {
     JOIN companies c ON pp.company_id = c.id
     JOIN products p ON pp.product_id = p.id
     JOIN product_variants pv ON pp.variant_id = pv.id
+    LEFT JOIN product_variant_items pvi ON pp.variant_item_id = pvi.id
     ${whereClause}
   `;
   const countResult = await pool.query(countQuery, values);

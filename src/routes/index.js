@@ -21,7 +21,9 @@ import materialRoutes from '../modules/product-master/materials/material.routes.
 import unitRoutes from '../modules/product-master/units/unit.routes.js';
 import productTypeRoutes from '../modules/product-master/productTypes/productType.routes.js';
 import productRoutes from '../modules/product-master/products/product.routes.js';
+import addProductRoutes from '../modules/product-master/add-products/addProduct.routes.js';
 import productVariantRoutes from '../modules/product-master/productVariants/productVariant.routes.js';
+import productVariantItemRoutes from '../modules/product-master/productVariantItems/productVariantItem.routes.js';
 import productBarcodeRoutes from '../modules/product-master/productBarcodes/productBarcode.routes.js';
 import productImageRoutes from '../modules/product-master/productImages/productImage.routes.js';
 import productPriceRoutes from '../modules/product-master/productPrices/productPrice.routes.js';
@@ -61,7 +63,9 @@ router.use('/materials', materialRoutes);
 router.use('/units', unitRoutes);
 router.use('/product-types', productTypeRoutes);
 router.use('/products', productRoutes);
+router.use('/add-products', addProductRoutes);
 router.use('/product-variants', productVariantRoutes);
+router.use('/product-variant-items', productVariantItemRoutes);
 router.use('/product-barcodes', productBarcodeRoutes);
 router.use('/product-images', productImageRoutes);
 router.use('/product-prices', productPriceRoutes);
@@ -69,5 +73,14 @@ router.use('/taxes', taxRoutes);
 router.use('/product-taxes', productTaxRoutes);
 router.use('/discounts', discountRoutes);
 router.use('/product-master', productMasterRoutes);
+
+// v1 API aliases
+router.use('/v1/products', productRoutes);
+router.use('/v1/add-products', addProductRoutes);
+router.use('/v1/product-variants', productVariantRoutes);
+router.use('/v1/product-variant-items', productVariantItemRoutes);
+router.use('/v1/variant-items', productVariantItemRoutes);
+router.use('/v1/product-prices', productPriceRoutes);
+router.use('/v1/discounts', discountRoutes);
 
 export default router;

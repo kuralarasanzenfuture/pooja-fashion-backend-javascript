@@ -4,6 +4,7 @@ CREATE TABLE
         company_id BIGINT NOT NULL,
         product_id BIGINT NOT NULL,
         variant_id BIGINT NOT NULL,
+        variant_item_id BIGINT NOT NULL,
         barcode VARCHAR(100) NOT NULL,
         barcode_type VARCHAR(30) NOT NULL DEFAULT 'INTERNAL',
         is_primary BOOLEAN NOT NULL DEFAULT FALSE,

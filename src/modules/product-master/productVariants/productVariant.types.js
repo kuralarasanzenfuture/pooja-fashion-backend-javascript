@@ -134,6 +134,8 @@ export const PRODUCT_VARIANT_SORT_FIELDS = [
   'material_id',
   'unit_id',
   'weight',
+  'selling_price',
+  'mrp',
   'is_default',
   'is_active',
   'created_at',

@@ -12,8 +12,6 @@ export const PRICE_TYPES = Object.freeze({
   WHOLESALE: 'WHOLESALE',
   SPECIAL: 'SPECIAL',
   ONLINE: 'ONLINE',
-  MRP: 'MRP',
-  PURCHASE: 'PURCHASE',
 });
 
 /**

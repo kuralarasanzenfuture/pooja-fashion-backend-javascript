@@ -14,6 +14,8 @@ import { seedMaterials } from './seeders/material.seeder.js';
 import { seedUnits } from './seeders/unit.seeder.js';
 import { seedProductTypes } from './seeders/productType.seeder.js';
 import { seedTaxes } from './seeders/tax.seeder.js';
+import { seedDiscounts } from './seeders/discount.seeder.js';
+import { seedProducts } from './seeders/product.seeder.js';
 
 const runSeeders = async () => {
   console.log('🌱 [SEEDER] Starting database seeding process...');
@@ -112,6 +114,20 @@ const runSeeders = async () => {
     const taxStats = await seedTaxes();
     console.log(
       `✅ [SEEDER:TAXES] ${taxStats.totalTaxesSeeded} taxes seeded across ${taxStats.totalCompanies} company/companies.`
+    );
+
+    // Step 13: Product Master Discounts (All Existing Companies)
+    console.log('\n--- 13. Seeding Product Master Discounts for All Companies ---');
+    const discountStats = await seedDiscounts();
+    console.log(
+      `✅ [SEEDER:DISCOUNTS] ${discountStats.totalDiscountsSeeded} discounts seeded across ${discountStats.totalCompanies} company/companies.`
+    );
+
+    // Step 14: Product Master Products & Linked Sub-tables (All Existing Companies)
+    console.log('\n--- 14. Seeding Product Master Products, Variants, Barcodes, Images, Prices & Taxes ---');
+    const productStats = await seedProducts();
+    console.log(
+      `✅ [SEEDER:PRODUCTS] ${productStats.totalProductsSeeded} products, ${productStats.totalVariantsSeeded} variants, ${productStats.totalBarcodesSeeded} barcodes, ${productStats.totalImagesSeeded} images, ${productStats.totalPricesSeeded} prices, and ${productStats.totalTaxesSeeded} taxes seeded across ${productStats.totalCompanies} company/companies.`
     );
 
     const elapsedMs = Date.now() - startTime;

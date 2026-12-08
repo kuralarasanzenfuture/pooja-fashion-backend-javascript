@@ -6233,6 +6233,8 @@ export const swaggerSpec = {
           { name: 'company_id', in: 'query', schema: { type: 'integer' } },
           { name: 'search', in: 'query', schema: { type: 'string' } },
           { name: 'discount_type', in: 'query', schema: { type: 'string', enum: ['PERCENTAGE', 'FIXED_AMOUNT'] } },
+          { name: 'campaign_status', in: 'query', schema: { type: 'string', enum: ['ACTIVE', 'UPCOMING', 'EXPIRED', 'INACTIVE'] } },
+          { name: 'currently_valid', in: 'query', schema: { type: 'boolean' } },
           { name: 'is_active', in: 'query', schema: { type: 'boolean' } },
           { name: 'is_stackable', in: 'query', schema: { type: 'boolean' } },
           { name: 'as_of', in: 'query', schema: { type: 'string', format: 'date-time' } },
@@ -6245,14 +6247,14 @@ export const swaggerSpec = {
       },
       post: {
         tags: ['Product Master - Discounts'],
-        summary: 'Create a new discount campaign',
+        summary: 'Create a new discount campaign (auto-generates discount_code if omitted)',
         requestBody: {
           required: true,
           content: {
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['company_id', 'discount_code', 'discount_name', 'discount_type', 'discount_value'],
+                required: ['discount_name', 'discount_type', 'discount_value'],
                 properties: {
                   company_id: { type: 'integer', example: 1 },
                   discount_code: { type: 'string', example: 'FESTIVE25' },
@@ -6278,13 +6280,86 @@ export const swaggerSpec = {
         },
       },
     },
+    '/discounts/all': {
+      get: {
+        tags: ['Product Master - Discounts'],
+        summary: 'List all discounts without pagination (for dropdowns & POS selectors)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'is_active', in: 'query', schema: { type: 'boolean' } },
+          { name: 'currently_valid', in: 'query', schema: { type: 'boolean' } },
+          { name: 'discount_type', in: 'query', schema: { type: 'string', enum: ['PERCENTAGE', 'FIXED_AMOUNT'] } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: {
+          200: { description: 'All discounts retrieved successfully' },
+        },
+      },
+    },
+    '/discounts/stats': {
+      get: {
+        tags: ['Product Master - Discounts'],
+        summary: 'Get discount campaign metrics & summary statistics',
+        parameters: [{ name: 'company_id', in: 'query', schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'Discount statistics retrieved successfully' },
+        },
+      },
+    },
+    '/discounts/check-name': {
+      get: {
+        tags: ['Product Master - Discounts'],
+        summary: 'Check whether discount name exists in company scope',
+        parameters: [
+          { name: 'name', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'exclude_id', in: 'query', schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Discount name availability checked' },
+        },
+      },
+    },
+    '/discounts/check-code': {
+      get: {
+        tags: ['Product Master - Discounts'],
+        summary: 'Check whether discount code exists in company scope',
+        parameters: [
+          { name: 'code', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'exclude_id', in: 'query', schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Discount code availability checked' },
+        },
+      },
+    },
+    '/discounts/seed-defaults': {
+      post: {
+        tags: ['Product Master - Discounts'],
+        summary: 'Seed standard retail apparel promotional discounts',
+        requestBody: {
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: { company_id: { type: 'integer', example: 1 } },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Standard promotional discounts seeded successfully' },
+        },
+      },
+    },
     '/discounts/seed/{companyId}': {
       post: {
         tags: ['Product Master - Discounts'],
         summary: 'Seed standard retail apparel promotional discounts for a company',
         parameters: [{ name: 'companyId', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: {
-          200: { description: 'Standard promotional discounts seeded successfully' },
+          201: { description: 'Standard promotional discounts seeded successfully' },
           404: { description: 'Company not found' },
         },
       },
@@ -6292,7 +6367,7 @@ export const swaggerSpec = {
     '/discounts/calculate': {
       post: {
         tags: ['Product Master - Discounts'],
-        summary: 'Real-time POS checkout discount and savings calculator',
+        summary: 'Real-time POS checkout discount and stacking savings calculator',
         requestBody: {
           required: true,
           content: {
@@ -6304,6 +6379,8 @@ export const swaggerSpec = {
                   amount: { type: 'number', example: 2500.0 },
                   quantity: { type: 'number', default: 1, example: 2 },
                   discount_id: { type: 'integer', example: 1 },
+                  discount_ids: { type: 'array', items: { type: 'integer' } },
+                  discount_code: { type: 'string', example: 'WELCOME10' },
                   discount_type: { type: 'string', enum: ['PERCENTAGE', 'FIXED_AMOUNT'] },
                   discount_value: { type: 'number', example: 20.0 },
                   minimum_quantity: { type: 'number', example: 1 },
@@ -6317,6 +6394,33 @@ export const swaggerSpec = {
         responses: {
           200: { description: 'Discount calculated successfully' },
           400: { description: 'Validation error' },
+          404: { description: 'Discount not found' },
+        },
+      },
+    },
+    '/discounts/company/{companyId}': {
+      get: {
+        tags: ['Product Master - Discounts'],
+        summary: 'Get all discounts for a specific company',
+        parameters: [
+          { name: 'companyId', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'is_active', in: 'query', schema: { type: 'boolean' } },
+        ],
+        responses: {
+          200: { description: 'Company discounts retrieved successfully' },
+        },
+      },
+    },
+    '/discounts/code/{companyId}/{discountCode}': {
+      get: {
+        tags: ['Product Master - Discounts'],
+        summary: 'Get single discount by company ID and discount code',
+        parameters: [
+          { name: 'companyId', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'discountCode', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          200: { description: 'Discount retrieved successfully' },
           404: { description: 'Discount not found' },
         },
       },

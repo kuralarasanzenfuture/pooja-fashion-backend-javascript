@@ -3,6 +3,7 @@ import { generateProductCode } from '../../src/modules/product-master/products/p
 import {
   toProductDTO,
   toProductListDTO,
+  toFullProductDTO,
 } from '../../src/modules/product-master/products/product.mapper.js';
 import {
   createProductSchema,
@@ -12,6 +13,11 @@ import {
   productIdParamSchema,
   companyIdParamSchema,
   productCodeParamSchema,
+  addProductVariantSchema,
+  addProductBarcodeSchema,
+  addProductPriceSchema,
+  addProductImageSchema,
+  addProductTaxSchema,
 } from '../../src/modules/product-master/products/product.validation.js';
 
 describe('Product Master: Products Unit Tests', () => {
@@ -179,6 +185,7 @@ describe('Product Master: Products Unit Tests', () => {
           track_stock: 1,
           allow_negative_stock: 'false',
           is_active: 'true',
+          variants: [{ variant_name: 'Default', is_default: true }],
         };
 
         const result = createProductSchema.safeParse(payload);
@@ -198,6 +205,7 @@ describe('Product Master: Products Unit Tests', () => {
           product_name: 'Simple Cotton Saree',
           category_id: 2,
           default_unit_id: 3,
+          variants: [{ variant_name: 'Default', is_default: true }],
         };
 
         const result = createProductSchema.safeParse(payload);
@@ -283,6 +291,204 @@ describe('Product Master: Products Unit Tests', () => {
         const result = getProductsQuerySchema.safeParse({ sortBy: 'unknown_column' });
         expect(result.success).toBe(false);
       });
+    });
+
+    describe('Composite createProductSchema with Nested Sub-tables', () => {
+      it('should validate full composite payload with variants, barcodes, prices, images, taxes', () => {
+        const payload = {
+          company_id: 1,
+          product_code: 'PF-MEN-001',
+          product_name: "Men's Cotton Formal Shirt",
+          category_id: 1,
+          default_unit_id: 1,
+          variants: [
+            {
+              sku: 'PF-MEN-001-BLU-M',
+              variant_name: 'Blue / M',
+              size_group_id: 1,
+              size_id: 1,
+              color_id: 4,
+              material_id: 1,
+              unit_id: 1,
+              is_default: true,
+              barcodes: [{ barcode: '8901000000101', barcode_type: 'EAN', is_primary: true }],
+              prices: [{ price_type: 'RETAIL', purchase_price: 450, cost_price: 470, mrp: 999, selling_price: 799 }],
+              images: [{ image_url: '/uploads/products/shirt-blue.jpg', alt_text: 'Blue shirt', is_primary: true }],
+            },
+          ],
+          images: [
+            { image_url: '/uploads/products/formal-shirt.jpg', alt_text: "Men's formal shirt", display_order: 1, is_primary: true },
+          ],
+          taxes: [
+            { tax_id: 3, is_primary: true },
+          ],
+        };
+
+        const result = createProductSchema.safeParse(payload);
+        expect(result.success).toBe(true);
+        expect(result.data.variants).toHaveLength(1);
+        expect(result.data.variants[0].sku).toBe('PF-MEN-001-BLU-M');
+        expect(result.data.images).toHaveLength(1);
+        expect(result.data.taxes).toHaveLength(1);
+      });
+    });
+
+    describe('Sub-resource Validation Schemas', () => {
+      it('should validate addProductVariantSchema', () => {
+        const payload = {
+          sku: 'PF-TEST-SKU',
+          variant_name: 'Test Variant',
+          unit_id: 1,
+        };
+        const result = addProductVariantSchema.safeParse(payload);
+        expect(result.success).toBe(true);
+        expect(result.data.sku).toBe('PF-TEST-SKU');
+      });
+
+      it('should validate addProductBarcodeSchema with EAN and INTERNAL', () => {
+        const eanPayload = {
+          variant_id: 101,
+          barcode: '8901000000101',
+          barcode_type: 'EAN',
+          is_primary: true,
+        };
+        expect(addProductBarcodeSchema.safeParse(eanPayload).success).toBe(true);
+
+        const internalPayload = {
+          variant_id: 101,
+          barcode_type: 'INTERNAL',
+        };
+        expect(addProductBarcodeSchema.safeParse(internalPayload).success).toBe(true);
+      });
+
+      it('should validate addProductPriceSchema', () => {
+        const pricePayload = {
+          variant_id: 101,
+          price_type: 'RETAIL',
+          purchase_price: 450,
+          cost_price: 470,
+          mrp: 999,
+          selling_price: 799,
+        };
+        const result = addProductPriceSchema.safeParse(pricePayload);
+        expect(result.success).toBe(true);
+        expect(result.data.selling_price).toBe(799);
+      });
+
+      it('should validate addProductImageSchema', () => {
+        const imgPayload = {
+          image_url: '/uploads/products/test.jpg',
+          alt_text: 'Test image',
+          display_order: 1,
+          is_primary: true,
+        };
+        const result = addProductImageSchema.safeParse(imgPayload);
+        expect(result.success).toBe(true);
+      });
+
+      it('should validate addProductTaxSchema', () => {
+        const taxPayload = {
+          tax_id: 2,
+          is_primary: true,
+        };
+        const result = addProductTaxSchema.safeParse(taxPayload);
+        expect(result.success).toBe(true);
+      });
+    });
+  });
+
+  describe('Full Composite DTO Mapping', () => {
+    it('should map product with all 6 tables relations properly', () => {
+      const baseProduct = {
+        id: 1,
+        company_id: 1,
+        product_code: 'PF-MEN-001',
+        product_name: "Men's Cotton Formal Shirt",
+        category_id: 1,
+        default_unit_id: 1,
+        is_variant_product: true,
+        track_stock: true,
+        allow_negative_stock: false,
+        is_active: true,
+      };
+
+      const related = {
+        variants: [
+          {
+            id: 101,
+            company_id: 1,
+            product_id: 1,
+            sku: 'PF-MEN-001-BLU-M',
+            variant_name: 'Blue / M',
+            unit_id: 1,
+            is_default: true,
+            is_active: true,
+          },
+        ],
+        barcodes: [
+          {
+            id: 201,
+            company_id: 1,
+            product_id: 1,
+            variant_id: 101,
+            barcode: '8901000000101',
+            barcode_type: 'EAN',
+            is_primary: true,
+            is_active: true,
+          },
+        ],
+        images: [
+          {
+            id: 301,
+            company_id: 1,
+            product_id: 1,
+            variant_id: null,
+            image_url: '/uploads/products/formal-shirt.jpg',
+            alt_text: "Men's formal shirt",
+            display_order: 1,
+            is_primary: true,
+            is_active: true,
+          },
+        ],
+        prices: [
+          {
+            id: 401,
+            company_id: 1,
+            product_id: 1,
+            variant_id: 101,
+            price_type: 'RETAIL',
+            selling_price: 799,
+            mrp: 999,
+            is_active: true,
+          },
+        ],
+        taxes: [
+          {
+            id: 701,
+            company_id: 1,
+            product_id: 1,
+            variant_id: null,
+            tax_id: 3,
+            tax_code: 'GST_12',
+            tax_name: 'GST 12%',
+            rate: 12,
+            is_primary: true,
+            is_active: true,
+          },
+        ],
+      };
+
+      const fullDto = toFullProductDTO(baseProduct, related);
+      expect(fullDto).toBeDefined();
+      expect(fullDto.id).toBe(1);
+      expect(fullDto.variants).toHaveLength(1);
+      expect(fullDto.variants[0].sku).toBe('PF-MEN-001-BLU-M');
+      expect(fullDto.variants[0].barcodes).toHaveLength(1);
+      expect(fullDto.variants[0].prices).toHaveLength(1);
+      expect(fullDto.barcodes).toHaveLength(1);
+      expect(fullDto.images).toHaveLength(1);
+      expect(fullDto.prices).toHaveLength(1);
+      expect(fullDto.taxes).toHaveLength(1);
     });
   });
 });

@@ -38,6 +38,35 @@ SELECT id FROM discounts
 WHERE company_id = $1 AND LOWER(discount_code) = LOWER($2)
   AND ($3::BIGINT IS NULL OR id <> $3);
 
+-- Check duplicate discount name within company (case-insensitive)
+-- CHECK_DISCOUNT_NAME_EXISTS
+SELECT id FROM discounts
+WHERE company_id = $1 AND LOWER(discount_name) = LOWER($2)
+  AND ($3::BIGINT IS NULL OR id <> $3);
+
+-- Aggregate statistics for discounts per company
+-- GET_DISCOUNT_STATS
+SELECT
+    COUNT(*) AS total_discounts,
+    COUNT(*) FILTER (WHERE is_active = TRUE) AS active_discounts,
+    COUNT(*) FILTER (WHERE is_active = FALSE) AS inactive_discounts,
+    COUNT(*) FILTER (WHERE discount_type = 'PERCENTAGE') AS percentage_discounts,
+    COUNT(*) FILTER (WHERE discount_type = 'FIXED_AMOUNT') AS fixed_amount_discounts,
+    COUNT(*) FILTER (WHERE is_stackable = TRUE) AS stackable_discounts,
+    COUNT(*) FILTER (
+        WHERE is_active = TRUE
+          AND (start_at IS NULL OR start_at <= CURRENT_TIMESTAMP)
+          AND (end_at IS NULL OR end_at >= CURRENT_TIMESTAMP)
+    ) AS live_campaigns,
+    COUNT(*) FILTER (
+        WHERE is_active = TRUE AND start_at IS NOT NULL AND start_at > CURRENT_TIMESTAMP
+    ) AS upcoming_campaigns,
+    COUNT(*) FILTER (
+        WHERE end_at IS NOT NULL AND end_at < CURRENT_TIMESTAMP
+    ) AS expired_campaigns
+FROM discounts
+WHERE company_id = $1;
+
 -- Check if discount is currently linked to any product or variant
 -- CHECK_DISCOUNT_IN_USE
 SELECT COUNT(*) AS in_use_count

@@ -15,7 +15,14 @@ const BASE_IMAGE_SELECT = `
     c.company_code,
     p.product_code,
     p.product_name,
-    pv.sku AS variant_sku,
+    pv.variant_code,
+    (
+      SELECT pvi.sku
+      FROM product_variant_items pvi
+      WHERE pvi.variant_id = pv.id
+      ORDER BY pvi.is_default DESC, pvi.id ASC
+      LIMIT 1
+    ) AS variant_sku,
     pv.variant_name
   FROM product_images pi
   JOIN companies c ON pi.company_id = c.id
@@ -70,7 +77,7 @@ export const findAll = async ({
 
   if (search) {
     conditions.push(
-      `(pi.alt_text ILIKE $${paramIndex} OR pi.original_file_name ILIKE $${paramIndex} OR p.product_name ILIKE $${paramIndex} OR pv.sku ILIKE $${paramIndex})`
+      `(pi.alt_text ILIKE $${paramIndex} OR pi.original_file_name ILIKE $${paramIndex} OR p.product_name ILIKE $${paramIndex} OR pv.variant_name ILIKE $${paramIndex} OR pv.variant_code ILIKE $${paramIndex} OR EXISTS (SELECT 1 FROM product_variant_items pvi WHERE pvi.variant_id = pi.variant_id AND pvi.sku ILIKE $${paramIndex}))`
     );
     values.push(`%${search}%`);
     paramIndex++;

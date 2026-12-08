@@ -15,6 +15,19 @@ export const getVariants = async (req, res, next) => {
 };
 
 /**
+ * GET /api/product-master/product-variants/:id/full
+ * Retrieve full composite variant (items, prices, price history, barcodes, images, taxes)
+ */
+export const getFullVariantById = async (req, res, next) => {
+  try {
+    const variant = await productVariantService.getFullVariantById(req.params.id);
+    return sendSuccess(res, variant, 'Full product variant retrieved successfully');
+  } catch (error) {
+    return next(error);
+  }
+};
+
+/**
  * GET /api/product-master/product-variants/:id
  * Retrieve single product variant by ID
  */
@@ -140,6 +153,7 @@ export const deleteVariant = async (req, res, next) => {
 export default {
   getVariants,
   getVariantById,
+  getFullVariantById,
   getVariantBySku,
   getVariantsByProductId,
   createVariant,

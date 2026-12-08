@@ -6,10 +6,19 @@ import * as sizeRepository from '../sizes/size.repository.js';
 import * as colorRepository from '../colors/color.repository.js';
 import * as materialRepository from '../materials/material.repository.js';
 import * as unitRepository from '../units/unit.repository.js';
+import * as productBarcodeRepository from '../productBarcodes/productBarcode.repository.js';
+import { generateUniqueBarcode } from '../productBarcodes/productBarcode.service.js';
+import * as priceRepo from '../productPrices/productPrice.repository.js';
+import { toProductPricesDTO, toProductPriceHistoriesDTO } from '../productPrices/productPrice.mapper.js';
+import { toProductVariantItemListDTO } from '../productVariantItems/productVariantItem.mapper.js';
+import { toProductBarcodeListDTO } from '../productBarcodes/productBarcode.mapper.js';
+import { toProductImageListDTO } from '../productImages/productImage.mapper.js';
+import { toProductTaxesDTO } from '../productTaxes/productTax.mapper.js';
 import { toProductVariantDTO, toProductVariantListDTO } from './productVariant.mapper.js';
 import { getDatabasePool } from '../../../database/connection.js';
 import NotFoundError from '../../../shared/errors/NotFoundError.js';
 import BadRequestError from '../../../shared/errors/BadRequestError.js';
+import ConflictError from '../../../shared/errors/ConflictError.js';
 import { getPaginationParams, formatPaginationMeta } from '../../../shared/utils/pagination.js';
 
 /**
@@ -18,22 +27,33 @@ import { getPaginationParams, formatPaginationMeta } from '../../../shared/utils
 export const generateSku = ({ productCode, sizeCode, colorCode, materialCode, suffix } = {}) => {
   const parts = [];
   if (productCode) parts.push(productCode.trim());
-  if (sizeCode) parts.push(sizeCode.trim());
   if (colorCode) parts.push(colorCode.trim());
+  if (sizeCode) parts.push(sizeCode.trim());
   if (materialCode) parts.push(materialCode.trim());
   if (suffix) parts.push(suffix.trim());
 
   if (parts.length === 0) {
     parts.push('SKU', Math.random().toString(36).substring(2, 7).toUpperCase());
   } else if (parts.length === 1) {
-    parts.push('VAR', Math.random().toString(36).substring(2, 6).toUpperCase());
+    parts.push('STD');
   }
 
   return parts
     .join('-')
     .toUpperCase()
-    .replace(/[^A-Z0-9_.-]/g, '_')
-    .slice(0, 100);
+    .replace(/[^A-Z0-9_.-]/g, '-')
+    .replace(/-+/g, '-')
+    .slice(0, 90);
+};
+
+/**
+ * Resolve size_group_id from size when omitted (enforces DB constraint chk_variant_item_size_group)
+ */
+const resolveSizeGroupForSize = async (sizeId, sizeGroupId, client = null) => {
+  if (sizeGroupId) return Number(sizeGroupId);
+  if (!sizeId) return null;
+  const s = await sizeRepository.findById(sizeId, client);
+  return s?.size_group_id ? Number(s.size_group_id) : null;
 };
 
 /**
@@ -49,21 +69,25 @@ const validateRelations = async ({
   unitId,
 }) => {
   let product = null;
+  let resolvedCompanyId = companyId ? Number(companyId) : null;
 
-  if (companyId !== undefined) {
-    const company = await companyRepository.findById(companyId);
-    if (!company) {
-      throw new NotFoundError(`Company with ID ${companyId} not found`);
-    }
-  }
-
-  if (productId !== undefined) {
+  if (productId !== undefined && productId !== null) {
     product = await productRepository.findById(productId);
     if (!product) {
       throw new NotFoundError(`Product with ID ${productId} not found`);
     }
-    if (companyId && Number(product.company_id) !== Number(companyId)) {
-      throw new BadRequestError(`Product ${productId} does not belong to company ${companyId}`);
+    if (!resolvedCompanyId) {
+      resolvedCompanyId = Number(product.company_id);
+    }
+    if (resolvedCompanyId && Number(product.company_id) !== Number(resolvedCompanyId)) {
+      throw new BadRequestError(`Product ${productId} does not belong to company ${resolvedCompanyId}`);
+    }
+  }
+
+  if (resolvedCompanyId !== null) {
+    const company = await companyRepository.findById(resolvedCompanyId);
+    if (!company) {
+      throw new NotFoundError(`Company with ID ${resolvedCompanyId} not found`);
     }
   }
 
@@ -72,8 +96,8 @@ const validateRelations = async ({
     if (!sizeGroup) {
       throw new NotFoundError(`Size group with ID ${sizeGroupId} not found`);
     }
-    if (companyId && Number(sizeGroup.company_id) !== Number(companyId)) {
-      throw new BadRequestError(`Size group ${sizeGroupId} does not belong to company ${companyId}`);
+    if (resolvedCompanyId && Number(sizeGroup.company_id) !== Number(resolvedCompanyId)) {
+      throw new BadRequestError(`Size group ${sizeGroupId} does not belong to company ${resolvedCompanyId}`);
     }
   }
 
@@ -82,8 +106,8 @@ const validateRelations = async ({
     if (!size) {
       throw new NotFoundError(`Size with ID ${sizeId} not found`);
     }
-    if (companyId && Number(size.company_id) !== Number(companyId)) {
-      throw new BadRequestError(`Size ${sizeId} does not belong to company ${companyId}`);
+    if (resolvedCompanyId && Number(size.company_id) !== Number(resolvedCompanyId)) {
+      throw new BadRequestError(`Size ${sizeId} does not belong to company ${resolvedCompanyId}`);
     }
     if (sizeGroupId && Number(size.size_group_id) !== Number(sizeGroupId)) {
       throw new BadRequestError(`Size ${sizeId} does not belong to size group ${sizeGroupId}`);
@@ -95,8 +119,8 @@ const validateRelations = async ({
     if (!color) {
       throw new NotFoundError(`Color with ID ${colorId} not found`);
     }
-    if (companyId && Number(color.company_id) !== Number(companyId)) {
-      throw new BadRequestError(`Color ${colorId} does not belong to company ${companyId}`);
+    if (resolvedCompanyId && Number(color.company_id) !== Number(resolvedCompanyId)) {
+      throw new BadRequestError(`Color ${colorId} does not belong to company ${resolvedCompanyId}`);
     }
   }
 
@@ -105,8 +129,8 @@ const validateRelations = async ({
     if (!material) {
       throw new NotFoundError(`Material with ID ${materialId} not found`);
     }
-    if (companyId && Number(material.company_id) !== Number(companyId)) {
-      throw new BadRequestError(`Material ${materialId} does not belong to company ${companyId}`);
+    if (resolvedCompanyId && Number(material.company_id) !== Number(resolvedCompanyId)) {
+      throw new BadRequestError(`Material ${materialId} does not belong to company ${resolvedCompanyId}`);
     }
   }
 
@@ -115,12 +139,12 @@ const validateRelations = async ({
     if (!unit) {
       throw new NotFoundError(`Unit with ID ${unitId} not found`);
     }
-    if (companyId && Number(unit.company_id) !== Number(companyId)) {
-      throw new BadRequestError(`Unit ${unitId} does not belong to company ${companyId}`);
+    if (resolvedCompanyId && Number(unit.company_id) !== Number(resolvedCompanyId)) {
+      throw new BadRequestError(`Unit ${unitId} does not belong to company ${resolvedCompanyId}`);
     }
   }
 
-  return { product };
+  return { product, companyId: resolvedCompanyId };
 };
 
 /**
@@ -139,6 +163,8 @@ export const getProductVariants = async (query) => {
   const trackStock = query.track_stock !== undefined ? query.track_stock : null;
   const allowNegativeStock = query.allow_negative_stock !== undefined ? query.allow_negative_stock : null;
   const isActive = query.is_active !== undefined ? query.is_active : null;
+  const hasBarcode = query.has_barcode !== undefined ? query.has_barcode : null;
+  const hasPrice = query.has_price !== undefined ? query.has_price : null;
 
   const { rows, total } = await productVariantRepository.findAll({
     limit,
@@ -155,8 +181,10 @@ export const getProductVariants = async (query) => {
     trackStock,
     allowNegativeStock,
     isActive,
-    sortBy: sortBy || 'sku',
-    sortOrder: sortOrder || 'ASC',
+    hasBarcode,
+    hasPrice,
+    sortBy: sortBy || 'id',
+    sortOrder: sortOrder || 'DESC',
   });
 
   return {
@@ -174,6 +202,26 @@ export const getProductVariantById = async (id) => {
     throw new NotFoundError(`Product variant with ID ${id} not found`);
   }
   return toProductVariantDTO(row);
+};
+
+/**
+ * Get full 360-degree composite variant with items, barcodes, prices, price history, images, and taxes
+ */
+export const getFullVariantById = async (id) => {
+  const result = await productVariantRepository.findFullVariantById(id);
+  if (!result) {
+    throw new NotFoundError(`Product variant with ID ${id} not found`);
+  }
+
+  return {
+    ...toProductVariantDTO(result.variant),
+    items: toProductVariantItemListDTO(result.items),
+    barcodes: toProductBarcodeListDTO(result.barcodes),
+    prices: toProductPricesDTO(result.prices),
+    price_history: toProductPriceHistoriesDTO(result.priceHistory),
+    images: toProductImageListDTO(result.images),
+    taxes: toProductTaxesDTO(result.taxes),
+  };
 };
 
 /**
@@ -201,10 +249,10 @@ export const getVariantsByProductId = async (productId, { isActive = null } = {}
 };
 
 /**
- * Create a new product variant with SKU generation and default variant transaction
+ * Create a new product variant + Level-3 items + initial pricing + automatic GS1/Internal barcode
  */
 export const createProductVariant = async (data) => {
-  const { product } = await validateRelations({
+  const { product, companyId } = await validateRelations({
     companyId: data.company_id,
     productId: data.product_id,
     sizeGroupId: data.size_group_id,
@@ -214,43 +262,49 @@ export const createProductVariant = async (data) => {
     unitId: data.unit_id,
   });
 
-  // Default unit_id to product's default_unit_id if omitted
-  const unitId = data.unit_id || (product ? Number(product.default_unit_id) : null);
-  if (!unitId) {
+  const defaultUnitId = data.unit_id || (product ? Number(product.default_unit_id) : null);
+  if (!defaultUnitId) {
     throw new BadRequestError('Unit ID is required or must be set on parent product');
   }
 
-  // Auto-generate SKU if omitted
-  let sku = data.sku;
-  if (!sku) {
-    let sizeCode = null;
-    let colorCode = null;
-    let materialCode = null;
+  const colorObj = data.color_id ? await colorRepository.findById(data.color_id) : null;
+  const materialObj = data.material_id ? await materialRepository.findById(data.material_id) : null;
 
-    if (data.size_id) {
-      const s = await sizeRepository.findById(data.size_id);
-      sizeCode = s?.size_code;
+  // Derive clean variant_name & variant_code if omitted
+  let variantName = data.variant_name;
+  if (!variantName || !String(variantName).trim()) {
+    const parts = [colorObj?.color_name, materialObj?.material_name].filter(Boolean);
+    if (parts.length > 0) {
+      variantName = parts.join(' / ');
+    } else if (data.size_id) {
+      const sz = await sizeRepository.findById(data.size_id);
+      variantName = sz?.size_name || `${product.product_name} Variant`;
+    } else {
+      const existingCnt = await productVariantRepository.countByProductId(data.product_id);
+      variantName = existingCnt === 0 ? 'Default' : `Variant ${existingCnt + 1}`;
     }
-    if (data.color_id) {
-      const c = await colorRepository.findById(data.color_id);
-      colorCode = c?.color_code;
-    }
-    if (data.material_id) {
-      const m = await materialRepository.findById(data.material_id);
-      materialCode = m?.material_code;
-    }
-
-    sku = generateSku({
-      productCode: product?.product_code,
-      sizeCode,
-      colorCode,
-      materialCode,
-    });
   }
 
-  const skuExists = await productVariantRepository.existsBySku(data.company_id, sku);
-  if (skuExists) {
-    throw new BadRequestError(`Product variant SKU '${sku}' is already in use for this company`);
+  let variantCode = data.variant_code;
+  if (!variantCode || !String(variantCode).trim()) {
+    const cCode = colorObj?.color_code || '';
+    const mCode = materialObj?.material_code || '';
+    const existingCnt = await productVariantRepository.countByProductId(data.product_id);
+    const attrSlug = [cCode, mCode].filter(Boolean).join('-');
+    variantCode = attrSlug
+      ? `${product.product_code}-${attrSlug}`.slice(0, 95)
+      : `${product.product_code}-V${existingCnt + 1}`.slice(0, 95);
+  } else {
+    variantCode = String(variantCode).trim().toUpperCase();
+  }
+
+  // Validate manual barcode early if supplied
+  const manualBarcode = data.barcode ? String(data.barcode).trim() : null;
+  if (manualBarcode) {
+    const bcExists = await productBarcodeRepository.existsByBarcode(companyId, manualBarcode);
+    if (bcExists) {
+      throw new ConflictError(`Barcode '${manualBarcode}' is already registered for this company`);
+    }
   }
 
   const pool = getDatabasePool();
@@ -259,21 +313,225 @@ export const createProductVariant = async (data) => {
   try {
     await client.query('BEGIN');
 
-    if (data.is_default) {
+    const existingVariantCount = await productVariantRepository.countByProductId(data.product_id, client);
+    const shouldBeDefault = data.is_default === true || existingVariantCount === 0;
+
+    if (shouldBeDefault) {
       await productVariantRepository.clearDefault(data.product_id, client);
     }
 
-    const created = await productVariantRepository.create(
+    const createdVariant = await productVariantRepository.create(
       {
-        ...data,
-        sku,
-        unit_id: unitId,
+        company_id: companyId,
+        product_id: data.product_id,
+        variant_code: variantCode,
+        variant_name: variantName,
+        color_id: data.color_id || null,
+        material_id: data.material_id || null,
+        model_no: data.model_no || null,
+        style_code: data.style_code || null,
+        is_default: shouldBeDefault,
+        is_active: data.is_active !== undefined ? Boolean(data.is_active) : true,
+        created_by: data.created_by || null,
       },
       client
     );
 
+    // Prepare Level-3 items to create
+    let rawItems = [];
+    if (Array.isArray(data.items) && data.items.length > 0) {
+      rawItems = data.items;
+    } else if (Array.isArray(data.selected_size_ids) && data.selected_size_ids.length > 0) {
+      rawItems = data.selected_size_ids.map((sId, idx) => ({
+        size_id: Number(sId),
+        size_group_id: data.size_group_id || null,
+        unit_id: defaultUnitId,
+        track_stock: data.track_stock !== undefined ? data.track_stock : true,
+        allow_negative_stock: data.allow_negative_stock !== undefined ? data.allow_negative_stock : false,
+        is_default: idx === 0,
+        is_active: true,
+      }));
+    } else {
+      rawItems = [
+        {
+          sku: data.sku || null,
+          size_id: data.size_id || null,
+          size_group_id: data.size_group_id || null,
+          unit_id: defaultUnitId,
+          track_stock: data.track_stock !== undefined ? data.track_stock : true,
+          allow_negative_stock: data.allow_negative_stock !== undefined ? data.allow_negative_stock : false,
+          is_default: true,
+          is_active: true,
+        },
+      ];
+    }
+
+    // Prepare initial pricing list (either data.prices array or flat price fields)
+    const flatHasPrice =
+      data.selling_price !== undefined && data.selling_price !== null ||
+      data.mrp !== undefined && data.mrp !== null ||
+      data.purchase_price !== undefined && data.purchase_price !== null ||
+      data.cost_price !== undefined && data.cost_price !== null;
+
+    const variantDefaultPrices =
+      Array.isArray(data.prices) && data.prices.length > 0
+        ? data.prices
+        : flatHasPrice
+        ? [
+            {
+              price_type: (data.price_type || 'RETAIL').toUpperCase(),
+              purchase_price: data.purchase_price ?? null,
+              cost_price: data.cost_price ?? null,
+              mrp: data.mrp ?? null,
+              selling_price: data.selling_price ?? null,
+              min_selling_price: data.min_selling_price ?? null,
+              currency_code: data.currency_code || 'INR',
+              reason: data.reason || 'Initial variant setup',
+            },
+          ]
+        : [];
+
+    let hasDefaultItemAssigned = false;
+
+    for (let itIdx = 0; itIdx < rawItems.length; itIdx++) {
+      const it = rawItems[itIdx];
+      const itemSizeId = it.size_id ? Number(it.size_id) : null;
+      const itemSizeGroupId = await resolveSizeGroupForSize(itemSizeId, it.size_group_id || data.size_group_id, client);
+
+      let itemSku = it.sku ? String(it.sku).trim().toUpperCase() : '';
+      if (!itemSku) {
+        let sizeCode = null;
+        if (itemSizeId) {
+          const s = await sizeRepository.findById(itemSizeId);
+          sizeCode = s?.size_code || s?.size_name || null;
+        }
+        itemSku = generateSku({
+          productCode: product?.product_code,
+          colorCode: colorObj?.color_code,
+          sizeCode,
+          materialCode: materialObj?.material_code,
+        });
+      }
+
+      // Guarantee company-wide SKU uniqueness
+      let candidateSku = itemSku;
+      let suffix = 1;
+      while (await productVariantRepository.existsBySku(companyId, candidateSku, null, client)) {
+        candidateSku = `${itemSku}-${String(suffix++).padStart(2, '0')}`;
+      }
+      itemSku = candidateSku;
+
+      let itemIsDefault = false;
+      if (it.is_default === true && !hasDefaultItemAssigned) {
+        itemIsDefault = true;
+        hasDefaultItemAssigned = true;
+      } else if (!hasDefaultItemAssigned && itIdx === 0) {
+        itemIsDefault = true;
+        hasDefaultItemAssigned = true;
+      }
+
+      const itemRes = await client.query(
+        `
+        INSERT INTO product_variant_items (
+          company_id, product_id, variant_id, size_group_id, size_id,
+          sku, unit_id, track_stock, allow_negative_stock,
+          is_default, is_active, created_by
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        RETURNING id
+        `,
+        [
+          companyId,
+          data.product_id,
+          createdVariant.id,
+          itemSizeGroupId,
+          itemSizeId,
+          itemSku,
+          it.unit_id || defaultUnitId,
+          it.track_stock !== undefined ? Boolean(it.track_stock) : true,
+          it.allow_negative_stock !== undefined ? Boolean(it.allow_negative_stock) : false,
+          itemIsDefault,
+          it.is_active !== undefined ? Boolean(it.is_active) : true,
+          data.created_by || null,
+        ]
+      );
+      const createdItemId = itemRes.rows[0].id;
+
+      // Insert prices for this item + record initial audit history
+      const itemPrices =
+        Array.isArray(it.prices) && it.prices.length > 0 ? it.prices : variantDefaultPrices;
+
+      for (const pr of itemPrices) {
+        const createdPrice = await priceRepo.createPrice(
+          {
+            company_id: companyId,
+            product_id: data.product_id,
+            variant_id: createdVariant.id,
+            variant_item_id: createdItemId,
+            price_type: (pr.price_type || 'RETAIL').toUpperCase(),
+            purchase_price: pr.purchase_price ?? null,
+            cost_price: pr.cost_price ?? null,
+            mrp: pr.mrp ?? null,
+            selling_price: pr.selling_price ?? null,
+            min_selling_price: pr.min_selling_price ?? null,
+            currency_code: pr.currency_code || 'INR',
+            is_active: true,
+            created_by: data.created_by || null,
+          },
+          client
+        );
+
+        await priceRepo.createPriceHistory(
+          {
+            company_id: companyId,
+            product_id: data.product_id,
+            variant_id: createdVariant.id,
+            product_price_id: createdPrice.id,
+            price_type: createdPrice.price_type,
+            old_purchase_price: null,
+            new_purchase_price: createdPrice.purchase_price,
+            old_cost_price: null,
+            new_cost_price: createdPrice.cost_price,
+            old_mrp: null,
+            new_mrp: createdPrice.mrp,
+            old_selling_price: null,
+            new_selling_price: createdPrice.selling_price,
+            reason: pr.reason || 'Initial variant setup',
+            changed_by: data.created_by || null,
+          },
+          client
+        );
+      }
+    }
+
+    // Automatic Backend Barcode Generation (ALWAYS runs so every variant has an instant POS barcode!)
+    const barcodeValue =
+      manualBarcode ||
+      (await generateUniqueBarcode({
+        companyId,
+        variantId: createdVariant.id,
+        client,
+      }));
+    const barcodeType = (
+      data.barcode_type || (manualBarcode ? 'EAN' : 'INTERNAL')
+    ).toUpperCase();
+
+    await client.query(
+      `INSERT INTO product_barcodes (company_id, product_id, variant_id, barcode, barcode_type, is_primary, is_active, created_by)
+       VALUES ($1, $2, $3, $4, $5, TRUE, TRUE, $6)`,
+      [companyId, data.product_id, createdVariant.id, barcodeValue, barcodeType, data.created_by || null]
+    );
+
+    // Optional tax assignment
+    if (data.tax_id) {
+      await client.query(
+        `INSERT INTO product_taxes (company_id, product_id, variant_id, tax_id, is_primary, is_active, created_by, updated_by)
+         VALUES ($1, $2, $3, $4, TRUE, TRUE, $5, $5)`,
+        [companyId, data.product_id, createdVariant.id, Number(data.tax_id), data.created_by || null]
+      );
+    }
+
     await client.query('COMMIT');
-    return toProductVariantDTO(created);
+    return toProductVariantDTO(await productVariantRepository.findById(createdVariant.id));
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -283,7 +541,7 @@ export const createProductVariant = async (data) => {
 };
 
 /**
- * Update an existing product variant
+ * Update an existing product variant (and optionally sync default item fields if supplied)
  */
 export const updateProductVariant = async (id, data) => {
   const existing = await productVariantRepository.findById(id);
@@ -291,35 +549,19 @@ export const updateProductVariant = async (id, data) => {
     throw new NotFoundError(`Product variant with ID ${id} not found`);
   }
 
-  const effectiveCompanyId = data.company_id !== undefined ? data.company_id : Number(existing.company_id);
-  const effectiveProductId = data.product_id !== undefined ? data.product_id : Number(existing.product_id);
-  const effectiveSizeGroupId =
-    data.size_group_id !== undefined ? data.size_group_id : existing.size_group_id ? Number(existing.size_group_id) : null;
-  const effectiveSizeId =
-    data.size_id !== undefined ? data.size_id : existing.size_id ? Number(existing.size_id) : null;
+  const effectiveCompanyId = data.company_id !== undefined ? Number(data.company_id) : Number(existing.company_id);
+  const effectiveProductId = data.product_id !== undefined ? Number(data.product_id) : Number(existing.product_id);
   const effectiveColorId =
     data.color_id !== undefined ? data.color_id : existing.color_id ? Number(existing.color_id) : null;
   const effectiveMaterialId =
     data.material_id !== undefined ? data.material_id : existing.material_id ? Number(existing.material_id) : null;
-  const effectiveUnitId =
-    data.unit_id !== undefined ? data.unit_id : Number(existing.unit_id);
 
   await validateRelations({
     companyId: effectiveCompanyId,
     productId: effectiveProductId,
-    sizeGroupId: effectiveSizeGroupId,
-    sizeId: effectiveSizeId,
     colorId: effectiveColorId,
     materialId: effectiveMaterialId,
-    unitId: effectiveUnitId,
   });
-
-  if (data.sku) {
-    const skuExists = await productVariantRepository.existsBySku(effectiveCompanyId, data.sku, id);
-    if (skuExists) {
-      throw new BadRequestError(`Product variant SKU '${data.sku}' is already in use for this company`);
-    }
-  }
 
   const pool = getDatabasePool();
   const client = await pool.connect();
@@ -331,10 +573,59 @@ export const updateProductVariant = async (id, data) => {
       await productVariantRepository.clearDefault(effectiveProductId, client);
     }
 
-    const updated = await productVariantRepository.update(id, data, client);
+    await productVariantRepository.update(id, data, client);
+
+    // If default item fields (sku, size_id, unit_id, track_stock, allow_negative_stock) were passed, update default item
+    if (existing.default_item_id) {
+      const itemUpdates = [];
+      const itemValues = [];
+      let pIdx = 1;
+
+      if (data.sku) {
+        const skuExists = await productVariantRepository.existsBySku(
+          effectiveCompanyId,
+          data.sku,
+          existing.default_item_id,
+          client
+        );
+        if (skuExists) {
+          throw new BadRequestError(`SKU '${data.sku}' is already in use for this company`);
+        }
+        itemUpdates.push(`sku = $${pIdx++}`);
+        itemValues.push(data.sku);
+      }
+      if (data.size_id !== undefined) {
+        const sgId = await resolveSizeGroupForSize(data.size_id, data.size_group_id, client);
+        itemUpdates.push(`size_id = $${pIdx++}`);
+        itemValues.push(data.size_id);
+        itemUpdates.push(`size_group_id = $${pIdx++}`);
+        itemValues.push(sgId);
+      }
+      if (data.unit_id !== undefined && data.unit_id !== null) {
+        itemUpdates.push(`unit_id = $${pIdx++}`);
+        itemValues.push(data.unit_id);
+      }
+      if (data.track_stock !== undefined) {
+        itemUpdates.push(`track_stock = $${pIdx++}`);
+        itemValues.push(Boolean(data.track_stock));
+      }
+      if (data.allow_negative_stock !== undefined) {
+        itemUpdates.push(`allow_negative_stock = $${pIdx++}`);
+        itemValues.push(Boolean(data.allow_negative_stock));
+      }
+
+      if (itemUpdates.length > 0) {
+        itemUpdates.push(`updated_at = CURRENT_TIMESTAMP`);
+        itemValues.push(existing.default_item_id);
+        await client.query(
+          `UPDATE product_variant_items SET ${itemUpdates.join(', ')} WHERE id = $${pIdx}`,
+          itemValues
+        );
+      }
+    }
 
     await client.query('COMMIT');
-    return toProductVariantDTO(updated);
+    return toProductVariantDTO(await productVariantRepository.findById(id));
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -391,21 +682,37 @@ export const deleteProductVariant = async (id) => {
     throw new NotFoundError(`Product variant with ID ${id} not found`);
   }
 
-  const priceHistoryCount = await productVariantRepository.countPriceHistories(id);
-  if (priceHistoryCount > 0) {
+  const [priceHistoryCount, pricesCount] = await Promise.all([
+    productVariantRepository.countPriceHistories(id),
+    productVariantRepository.countPrices(id),
+  ]);
+
+  if (priceHistoryCount > 0 || pricesCount > 0) {
     throw new BadRequestError(
-      `Cannot delete product variant '${existing.sku}' because it has ${priceHistoryCount} associated price history record(s)`
+      `Cannot delete product variant '${existing.sku || existing.variant_name}' because it has ${pricesCount} active/recorded price tier(s) and ${priceHistoryCount} price audit log(s). Deactivate it instead to preserve pricing history.`
     );
   }
 
-  const deleted = await productVariantRepository.deleteById(id);
-  return toProductVariantDTO(deleted);
+  const pool = getDatabasePool();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const deleted = await productVariantRepository.deleteById(id, client);
+    await client.query('COMMIT');
+    return toProductVariantDTO(deleted);
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 };
 
 export default {
   generateSku,
   getProductVariants,
   getProductVariantById,
+  getFullVariantById,
   getProductVariantBySku,
   getVariantsByProductId,
   createProductVariant,

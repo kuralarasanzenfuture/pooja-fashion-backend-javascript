@@ -59,6 +59,23 @@ export const getBarcodesByVariantId = async (req, res, next) => {
 };
 
 /**
+ * POST /api/product-master/product-barcodes/auto-generate
+ * Automatically generate a collision-free backend barcode (for a variant or missing variants)
+ */
+export const autoGenerateBarcode = async (req, res, next) => {
+  try {
+    const result = await productBarcodeService.autoGenerateBarcodes({
+      ...req.body,
+      company_id: req.body.company_id || req.user?.company_id || req.user?.companyId,
+      created_by: req.user?.id || req.user?.userId || req.body.created_by,
+    });
+    return sendCreated(res, result, 'Barcode generated automatically by backend');
+  } catch (error) {
+    return next(error);
+  }
+};
+
+/**
  * POST /api/product-master/product-barcodes
  * Create a new barcode
  */
@@ -66,7 +83,7 @@ export const createBarcode = async (req, res, next) => {
   try {
     const data = {
       ...req.body,
-      created_by: req.user?.id || req.body.created_by,
+      created_by: req.user?.id || req.user?.userId || req.body.created_by,
     };
     const barcode = await productBarcodeService.createProductBarcode(data);
     return sendCreated(res, barcode, 'Product barcode created successfully');
@@ -135,6 +152,7 @@ export default {
   getBarcodeById,
   scanBarcode,
   getBarcodesByVariantId,
+  autoGenerateBarcode,
   createBarcode,
   updateBarcode,
   updateStatus,

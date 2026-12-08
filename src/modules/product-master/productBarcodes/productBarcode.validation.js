@@ -15,13 +15,15 @@ const optionalBooleanPreprocess = (val) => {
 
 export const createProductBarcodeSchema = z.object({
   company_id: z.coerce
-    .number({ required_error: 'Company ID is required' })
+    .number()
     .int('Company ID must be an integer')
-    .positive('Company ID must be a positive integer'),
+    .positive('Company ID must be a positive integer')
+    .optional(),
   product_id: z.coerce
-    .number({ required_error: 'Product ID is required' })
+    .number()
     .int('Product ID must be an integer')
-    .positive('Product ID must be a positive integer'),
+    .positive('Product ID must be a positive integer')
+    .optional(),
   variant_id: z.coerce
     .number({ required_error: 'Variant ID is required' })
     .int('Variant ID must be an integer')
@@ -29,10 +31,14 @@ export const createProductBarcodeSchema = z.object({
   barcode: z
     .string()
     .trim()
-    .min(1, 'Barcode must be at least 1 character')
     .max(100, 'Barcode cannot exceed 100 characters')
-    .regex(/^[A-Za-z0-9_.-]+$/, 'Barcode must contain only alphanumeric characters, hyphens, periods, or underscores')
-    .optional(),
+    .refine(
+      (val) => !val || /^[A-Za-z0-9_.-]+$/.test(val),
+      'Barcode must contain only alphanumeric characters, hyphens, periods, or underscores'
+    )
+    .optional()
+    .nullable(),
+  auto_generate: z.preprocess(booleanPreprocess, z.boolean()).optional(),
   barcode_type: z
     .string()
     .trim()
@@ -41,9 +47,24 @@ export const createProductBarcodeSchema = z.object({
       message: `Barcode type must be one of: ${BARCODE_TYPES.join(', ')}`,
     })
     .default('INTERNAL'),
-  is_primary: z.preprocess(booleanPreprocess, z.boolean()).default(false),
+  is_primary: z.preprocess(optionalBooleanPreprocess, z.boolean().optional()).optional(),
   is_active: z.preprocess(booleanPreprocess, z.boolean()).default(true),
   created_by: z.coerce.number().int().positive().nullable().optional(),
+});
+
+export const autoGenerateBarcodeSchema = z.object({
+  company_id: z.coerce.number().int().positive().optional().nullable(),
+  product_id: z.coerce.number().int().positive().optional().nullable(),
+  variant_id: z.coerce.number().int().positive().optional().nullable(),
+  barcode_type: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((val) => BARCODE_TYPES.includes(val), {
+      message: `Barcode type must be one of: ${BARCODE_TYPES.join(', ')}`,
+    })
+    .default('INTERNAL'),
+  is_primary: z.preprocess(optionalBooleanPreprocess, z.boolean().optional()).optional(),
 });
 
 export const updateProductBarcodeSchema = z.object({
@@ -116,6 +137,7 @@ export const getProductBarcodesQuerySchema = z.object({
 
 export default {
   createProductBarcodeSchema,
+  autoGenerateBarcodeSchema,
   updateProductBarcodeSchema,
   updateStatusSchema,
   setPrimaryBarcodeSchema,
