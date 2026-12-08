@@ -1,22 +1,76 @@
 {
   "info": {
-    "_postman_id": "product-discounts-collection-v1",
+    "_postman_id": "product-discounts-collection-v2",
     "name": "Pooja Fashion - Product Discounts API",
-    "description": "Postman collection for Product Discounts module (035_product_discounts.sql).",
+    "description": "Postman collection for Product Discounts module (035_product_discounts.sql) with JWT auth, stats, company/variant/campaign filters, POS resolution, and bulk assignment.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{auth_token}}",
+        "type": "string"
+      }
+    ]
   },
   "item": [
     {
-      "name": "1. Resolve Effective Discount for Checkout",
+      "name": "1. List Product Discounts (Paginated)",
       "request": {
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/api/product-discounts/resolve?company_id=1&product_id=1&variant_id=1&amount=2000&quantity=2",
+          "raw": "{{base_url}}/api/product-discounts?page=1&limit=20&search=&is_active=true",
+          "host": ["{{base_url}}"],
+          "path": ["api", "product-discounts"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "limit", "value": "20" },
+            { "key": "search", "value": "" },
+            { "key": "is_active", "value": "true" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "2. List All Product Discounts (Unpaginated)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/product-discounts/all?is_active=true",
+          "host": ["{{base_url}}"],
+          "path": ["api", "product-discounts", "all"],
+          "query": [
+            { "key": "is_active", "value": "true" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. Get Product Discount Statistics",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/product-discounts/stats",
+          "host": ["{{base_url}}"],
+          "path": ["api", "product-discounts", "stats"]
+        }
+      }
+    },
+    {
+      "name": "4. Resolve Effective Discount for Checkout",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/product-discounts/resolve?product_id=1&variant_id=1&amount=2000&quantity=2",
           "host": ["{{base_url}}"],
           "path": ["api", "product-discounts", "resolve"],
           "query": [
-            { "key": "company_id", "value": "1" },
             { "key": "product_id", "value": "1" },
             { "key": "variant_id", "value": "1" },
             { "key": "amount", "value": "2000" },
@@ -26,7 +80,7 @@
       }
     },
     {
-      "name": "2. Bulk Assign Discount to Products",
+      "name": "5. Bulk Assign Discount to Products",
       "request": {
         "method": "POST",
         "header": [
@@ -34,7 +88,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"company_id\": \"1\",\n  \"discount_id\": \"1\",\n  \"product_ids\": [\"1\", \"2\", \"3\"],\n  \"is_primary\": true\n}"
+          "raw": "{\n  \"discount_id\": \"1\",\n  \"product_ids\": [\"1\", \"2\", \"3\"],\n  \"is_primary\": true,\n  \"is_active\": true\n}"
         },
         "url": {
           "raw": "{{base_url}}/api/product-discounts/bulk-assign",
@@ -44,24 +98,19 @@
       }
     },
     {
-      "name": "3. List Product Discounts",
+      "name": "6. Get Product Discounts by Company ID",
       "request": {
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/api/product-discounts?company_id=1&page=1&limit=20",
+          "raw": "{{base_url}}/api/product-discounts/company/1",
           "host": ["{{base_url}}"],
-          "path": ["api", "product-discounts"],
-          "query": [
-            { "key": "company_id", "value": "1" },
-            { "key": "page", "value": "1" },
-            { "key": "limit", "value": "20" }
-          ]
+          "path": ["api", "product-discounts", "company", "1"]
         }
       }
     },
     {
-      "name": "4. Get Product Discounts by Product ID",
+      "name": "7. Get Product Discounts by Product ID",
       "request": {
         "method": "GET",
         "header": [],
@@ -73,7 +122,31 @@
       }
     },
     {
-      "name": "5. Get Product Discount by ID",
+      "name": "8. Get Product Discounts by Variant ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/product-discounts/variant/1",
+          "host": ["{{base_url}}"],
+          "path": ["api", "product-discounts", "variant", "1"]
+        }
+      }
+    },
+    {
+      "name": "9. Get Product Discounts by Discount ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/product-discounts/discount/1",
+          "host": ["{{base_url}}"],
+          "path": ["api", "product-discounts", "discount", "1"]
+        }
+      }
+    },
+    {
+      "name": "10. Get Product Discount by ID",
       "request": {
         "method": "GET",
         "header": [],
@@ -85,7 +158,7 @@
       }
     },
     {
-      "name": "6. Create Product Discount Mapping",
+      "name": "11. Create Product Discount Mapping",
       "request": {
         "method": "POST",
         "header": [
@@ -93,7 +166,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"company_id\": \"1\",\n  \"product_id\": \"1\",\n  \"variant_id\": \"1\",\n  \"discount_id\": \"1\",\n  \"is_primary\": true\n}"
+          "raw": "{\n  \"product_id\": \"1\",\n  \"variant_id\": \"1\",\n  \"discount_id\": \"1\",\n  \"is_primary\": true,\n  \"is_active\": true\n}"
         },
         "url": {
           "raw": "{{base_url}}/api/product-discounts",
@@ -103,7 +176,7 @@
       }
     },
     {
-      "name": "7. Update Product Discount",
+      "name": "12. Update Product Discount",
       "request": {
         "method": "PUT",
         "header": [
@@ -121,7 +194,7 @@
       }
     },
     {
-      "name": "8. Toggle Product Discount Status",
+      "name": "13. Toggle Product Discount Status",
       "request": {
         "method": "PATCH",
         "header": [
@@ -139,7 +212,7 @@
       }
     },
     {
-      "name": "9. Set as Primary Product Discount",
+      "name": "14. Set as Primary Product Discount",
       "request": {
         "method": "POST",
         "header": [],
@@ -151,7 +224,7 @@
       }
     },
     {
-      "name": "10. Delete Product Discount",
+      "name": "15. Delete Product Discount",
       "request": {
         "method": "DELETE",
         "header": [],
@@ -167,6 +240,11 @@
     {
       "key": "base_url",
       "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "auth_token",
+      "value": "",
       "type": "string"
     }
   ]

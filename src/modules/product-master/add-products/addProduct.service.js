@@ -555,7 +555,7 @@ export const createCompleteProduct = async (data) => {
             {
               barcode: candidateBarcode,
               barcode_type: 'INTERNAL',
-              is_primary: true,
+              is_primary: itIdx === 0,
             },
           ];
         }
@@ -567,6 +567,7 @@ export const createCompleteProduct = async (data) => {
               company_id: companyId,
               product_id: productId,
               variant_id: createdVariant.id,
+              variant_item_id: bc.variant_item_id || createdItem.id,
               created_by: createdBy,
             },
             client

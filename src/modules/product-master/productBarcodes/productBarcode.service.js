@@ -61,9 +61,24 @@ export const generateUniqueBarcode = async ({
 /**
  * Helper to validate relations between company, product, and variant
  */
-const validateRelations = async ({ companyId, productId, variantId }) => {
+const validateRelations = async ({ companyId, productId, variantId, variantItemId = null }) => {
   let resolvedCompanyId = companyId;
   let resolvedProductId = productId;
+  let resolvedVariantId = variantId;
+  let resolvedVariantItemId = variantItemId ? Number(variantItemId) : null;
+
+  if (resolvedVariantItemId) {
+    const item = await productBarcodeRepository.findVariantItemById(resolvedVariantItemId);
+    if (!item) {
+      throw new NotFoundError(`Product variant item with ID ${resolvedVariantItemId} not found`);
+    }
+    if (resolvedVariantId && Number(item.variant_id) !== Number(resolvedVariantId)) {
+      throw new BadRequestError(`Variant item ${resolvedVariantItemId} does not belong to variant ${resolvedVariantId}`);
+    }
+    if (!resolvedVariantId) resolvedVariantId = Number(item.variant_id);
+    if (!resolvedProductId) resolvedProductId = Number(item.product_id);
+    if (!resolvedCompanyId) resolvedCompanyId = Number(item.company_id);
+  }
 
   if (companyId !== undefined && companyId !== null) {
     const company = await companyRepository.findById(companyId);
@@ -72,18 +87,23 @@ const validateRelations = async ({ companyId, productId, variantId }) => {
     }
   }
 
-  if (variantId !== undefined && variantId !== null) {
-    const variant = await productVariantRepository.findById(variantId);
+  if (resolvedVariantId !== undefined && resolvedVariantId !== null) {
+    const variant = await productVariantRepository.findById(resolvedVariantId);
     if (!variant) {
-      throw new NotFoundError(`Product variant with ID ${variantId} not found`);
+      throw new NotFoundError(`Product variant with ID ${resolvedVariantId} not found`);
     }
     if (!resolvedCompanyId) resolvedCompanyId = Number(variant.company_id);
     if (!resolvedProductId) resolvedProductId = Number(variant.product_id);
     if (resolvedCompanyId && Number(variant.company_id) !== Number(resolvedCompanyId)) {
-      throw new BadRequestError(`Variant ${variantId} does not belong to company ${resolvedCompanyId}`);
+      throw new BadRequestError(`Variant ${resolvedVariantId} does not belong to company ${resolvedCompanyId}`);
     }
     if (resolvedProductId && Number(variant.product_id) !== Number(resolvedProductId)) {
-      throw new BadRequestError(`Variant ${variantId} does not belong to product ${resolvedProductId}`);
+      throw new BadRequestError(`Variant ${resolvedVariantId} does not belong to product ${resolvedProductId}`);
+    }
+    if (!resolvedVariantItemId) {
+      resolvedVariantItemId =
+        (variant.default_item_id ? Number(variant.default_item_id) : null) ||
+        (await productBarcodeRepository.findDefaultVariantItemId(resolvedVariantId));
     }
   }
 
@@ -98,7 +118,16 @@ const validateRelations = async ({ companyId, productId, variantId }) => {
     }
   }
 
-  return { companyId: resolvedCompanyId, productId: resolvedProductId };
+  if (!resolvedVariantItemId) {
+    throw new BadRequestError('Variant has no size/unit SKU item yet. Add a SKU item before creating a barcode.');
+  }
+
+  return {
+    companyId: resolvedCompanyId,
+    productId: resolvedProductId,
+    variantId: resolvedVariantId,
+    variantItemId: resolvedVariantItemId,
+  };
 };
 
 /**
@@ -172,15 +201,16 @@ export const getBarcodesByVariantId = async (variantId, { isActive = null } = {}
  * Create a new product barcode with automatic generation and atomic primary check
  */
 export const createProductBarcode = async (data) => {
-  const { companyId, productId } = await validateRelations({
+  const { companyId, productId, variantId, variantItemId } = await validateRelations({
     companyId: data.company_id,
     productId: data.product_id,
     variantId: data.variant_id,
+    variantItemId: data.variant_item_id,
   });
 
   const shouldAutoGen = !data.barcode || !String(data.barcode).trim() || data.auto_generate === true;
   const barcode = shouldAutoGen
-    ? await generateUniqueBarcode({ companyId, variantId: data.variant_id })
+    ? await generateUniqueBarcode({ companyId, variantId })
     : String(data.barcode).trim();
 
   if (!shouldAutoGen) {
@@ -196,11 +226,11 @@ export const createProductBarcode = async (data) => {
   try {
     await client.query('BEGIN');
 
-    const alreadyHasPrimary = await productBarcodeRepository.hasPrimaryBarcode(data.variant_id, client);
+    const alreadyHasPrimary = await productBarcodeRepository.hasPrimaryBarcode(variantId, client);
     const makePrimary = data.is_primary === true || !alreadyHasPrimary;
 
     if (makePrimary && alreadyHasPrimary) {
-      await productBarcodeRepository.clearPrimary(data.variant_id, client);
+      await productBarcodeRepository.clearPrimary(variantId, client);
     }
 
     const created = await productBarcodeRepository.create(
@@ -208,6 +238,8 @@ export const createProductBarcode = async (data) => {
         ...data,
         company_id: companyId,
         product_id: productId,
+        variant_id: variantId,
+        variant_item_id: variantItemId,
         barcode,
         barcode_type: (data.barcode_type || (shouldAutoGen ? 'INTERNAL' : 'EAN')).toUpperCase(),
         is_primary: makePrimary,
@@ -232,6 +264,7 @@ export const autoGenerateBarcodes = async ({
   company_id = null,
   product_id = null,
   variant_id = null,
+  variant_item_id = null,
   barcode_type = 'INTERNAL',
   is_primary = undefined,
   created_by = null,
@@ -241,6 +274,7 @@ export const autoGenerateBarcodes = async ({
       company_id: company_id || undefined,
       product_id: product_id || undefined,
       variant_id,
+      variant_item_id: variant_item_id || undefined,
       barcode_type: barcode_type || 'INTERNAL',
       is_primary: is_primary !== undefined ? Boolean(is_primary) : undefined,
       auto_generate: true,
@@ -263,6 +297,7 @@ export const autoGenerateBarcodes = async ({
       company_id: Number(v.company_id),
       product_id: Number(v.product_id),
       variant_id: Number(v.id),
+      variant_item_id: v.default_item_id ? Number(v.default_item_id) : undefined,
       barcode_type: barcode_type || 'INTERNAL',
       is_primary: true,
       auto_generate: true,

@@ -235,6 +235,31 @@ export const hasPrimaryBarcode = async (variantId, client = null) => {
   return result.rowCount > 0;
 };
 
+export const findVariantItemById = async (variantItemId, client = null) => {
+  const runner = client || getPool();
+  const result = await runner.query(
+    `SELECT id, company_id, product_id, variant_id, sku
+     FROM product_variant_items
+     WHERE id = $1
+     LIMIT 1`,
+    [variantItemId]
+  );
+  return result.rows[0] || null;
+};
+
+export const findDefaultVariantItemId = async (variantId, client = null) => {
+  const runner = client || getPool();
+  const result = await runner.query(
+    `SELECT id
+     FROM product_variant_items
+     WHERE variant_id = $1
+     ORDER BY is_default DESC, id ASC
+     LIMIT 1`,
+    [variantId]
+  );
+  return result.rows[0]?.id ? Number(result.rows[0].id) : null;
+};
+
 /**
  * Find variants lacking any barcode (for bulk auto-generation)
  */
@@ -242,6 +267,7 @@ export const findVariantsWithoutBarcodes = async ({ companyId = null, productId 
   const runner = client || getPool();
   const conditions = [
     'NOT EXISTS (SELECT 1 FROM product_barcodes pb WHERE pb.variant_id = pv.id)',
+    'EXISTS (SELECT 1 FROM product_variant_items pvi WHERE pvi.variant_id = pv.id)',
   ];
   const values = [];
   let idx = 1;
@@ -254,7 +280,19 @@ export const findVariantsWithoutBarcodes = async ({ companyId = null, productId 
     values.push(productId);
   }
   const query = `
-    SELECT pv.id, pv.company_id, pv.product_id, pv.variant_code, pv.variant_name
+    SELECT
+      pv.id,
+      pv.company_id,
+      pv.product_id,
+      pv.variant_code,
+      pv.variant_name,
+      (
+        SELECT pvi.id
+        FROM product_variant_items pvi
+        WHERE pvi.variant_id = pv.id
+        ORDER BY pvi.is_default DESC, pvi.id ASC
+        LIMIT 1
+      ) AS default_item_id
     FROM product_variants pv
     WHERE ${conditions.join(' AND ')}
     ORDER BY pv.id ASC
@@ -286,13 +324,14 @@ export const create = async (data, client = null) => {
       company_id,
       product_id,
       variant_id,
+      variant_item_id,
       barcode,
       barcode_type,
       is_primary,
       is_active,
       created_by
     ) VALUES (
-      $1, $2, $3, $4, $5, $6, $7, $8
+      $1, $2, $3, $4, $5, $6, $7, $8, $9
     )
     RETURNING id
   `;
@@ -301,6 +340,7 @@ export const create = async (data, client = null) => {
     data.company_id,
     data.product_id,
     data.variant_id,
+    data.variant_item_id,
     data.barcode,
     data.barcode_type || 'INTERNAL',
     data.is_primary !== undefined ? data.is_primary : false,
@@ -391,6 +431,8 @@ export default {
   findByVariantId,
   existsByBarcode,
   hasPrimaryBarcode,
+  findVariantItemById,
+  findDefaultVariantItemId,
   findVariantsWithoutBarcodes,
   clearPrimary,
   create,

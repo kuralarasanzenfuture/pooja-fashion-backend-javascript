@@ -6507,10 +6507,11 @@ export const swaggerSpec = {
     '/product-discounts': {
       get: {
         tags: ['Product Master - Product Discounts'],
-        summary: 'List product discount mappings with pagination and filters',
+        summary: 'List product discount mappings with pagination, search, and filters',
         parameters: [
           { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
           { name: 'limit', in: 'query', schema: { type: 'integer', default: 20 } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
           { name: 'company_id', in: 'query', schema: { type: 'integer' } },
           { name: 'product_id', in: 'query', schema: { type: 'integer' } },
           { name: 'variant_id', in: 'query', schema: { type: 'integer' } },
@@ -6533,9 +6534,9 @@ export const swaggerSpec = {
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['company_id', 'product_id', 'discount_id'],
+                required: ['product_id', 'discount_id'],
                 properties: {
-                  company_id: { type: 'integer', example: 1 },
+                  company_id: { type: 'integer', example: 1, description: 'Optional for tenant-scoped JWT users' },
                   product_id: { type: 'integer', example: 25 },
                   variant_id: { type: 'integer', example: 50 },
                   discount_id: { type: 'integer', example: 3 },
@@ -6549,6 +6550,34 @@ export const swaggerSpec = {
         responses: {
           201: { description: 'Product discount mapping created successfully' },
           400: { description: 'Validation error or duplicate mapping' },
+          403: { description: 'Forbidden tenant company mismatch' },
+        },
+      },
+    },
+    '/product-discounts/all': {
+      get: {
+        tags: ['Product Master - Product Discounts'],
+        summary: 'List all product discount mappings without pagination',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'product_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'discount_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'is_primary', in: 'query', schema: { type: 'boolean' } },
+          { name: 'is_active', in: 'query', schema: { type: 'boolean' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: {
+          200: { description: 'All product discounts retrieved successfully' },
+        },
+      },
+    },
+    '/product-discounts/stats': {
+      get: {
+        tags: ['Product Master - Product Discounts'],
+        summary: 'Get aggregate product discount statistics for the user company',
+        parameters: [{ name: 'company_id', in: 'query', schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'Product discount statistics retrieved successfully' },
         },
       },
     },
@@ -6557,7 +6586,7 @@ export const swaggerSpec = {
         tags: ['Product Master - Product Discounts'],
         summary: 'Resolve effective discount for checkout (Variant first, fallback to product)',
         parameters: [
-          { name: 'company_id', in: 'query', required: true, schema: { type: 'integer' } },
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
           { name: 'product_id', in: 'query', required: true, schema: { type: 'integer' } },
           { name: 'variant_id', in: 'query', schema: { type: 'integer' } },
           { name: 'amount', in: 'query', schema: { type: 'number', example: 2000.0 } },
@@ -6579,12 +6608,13 @@ export const swaggerSpec = {
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['company_id', 'discount_id', 'product_ids'],
+                required: ['discount_id', 'product_ids'],
                 properties: {
-                  company_id: { type: 'integer', example: 1 },
+                  company_id: { type: 'integer', example: 1, description: 'Optional for tenant-scoped JWT users' },
                   discount_id: { type: 'integer', example: 4 },
                   product_ids: { type: 'array', items: { type: 'integer' }, example: [25, 26, 27] },
                   is_primary: { type: 'boolean', default: false },
+                  is_active: { type: 'boolean', default: true },
                 },
               },
             },
@@ -6595,13 +6625,61 @@ export const swaggerSpec = {
         },
       },
     },
+    '/product-discounts/company/{companyId}': {
+      get: {
+        tags: ['Product Master - Product Discounts'],
+        summary: 'Get all product discount mappings for a specific company',
+        parameters: [
+          { name: 'companyId', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'is_active', in: 'query', schema: { type: 'boolean' } },
+          { name: 'is_primary', in: 'query', schema: { type: 'boolean' } },
+        ],
+        responses: {
+          200: { description: 'Company product discounts retrieved successfully' },
+          403: { description: 'Forbidden tenant company mismatch' },
+          404: { description: 'Company not found' },
+        },
+      },
+    },
     '/product-discounts/product/{productId}': {
       get: {
         tags: ['Product Master - Product Discounts'],
         summary: 'Get all discounts assigned to a specific product and its variants',
-        parameters: [{ name: 'productId', in: 'path', required: true, schema: { type: 'integer' } }],
+        parameters: [
+          { name: 'productId', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'is_active', in: 'query', schema: { type: 'boolean' } },
+          { name: 'is_primary', in: 'query', schema: { type: 'boolean' } },
+        ],
         responses: {
           200: { description: 'Product discounts retrieved successfully' },
+        },
+      },
+    },
+    '/product-discounts/variant/{variantId}': {
+      get: {
+        tags: ['Product Master - Product Discounts'],
+        summary: 'Get all discounts assigned to a specific product variant',
+        parameters: [
+          { name: 'variantId', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'is_active', in: 'query', schema: { type: 'boolean' } },
+          { name: 'is_primary', in: 'query', schema: { type: 'boolean' } },
+        ],
+        responses: {
+          200: { description: 'Variant discounts retrieved successfully' },
+        },
+      },
+    },
+    '/product-discounts/discount/{discountId}': {
+      get: {
+        tags: ['Product Master - Product Discounts'],
+        summary: 'Get all product mappings associated with a discount campaign',
+        parameters: [
+          { name: 'discountId', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'is_active', in: 'query', schema: { type: 'boolean' } },
+          { name: 'is_primary', in: 'query', schema: { type: 'boolean' } },
+        ],
+        responses: {
+          200: { description: 'Discount product mappings retrieved successfully' },
         },
       },
     },

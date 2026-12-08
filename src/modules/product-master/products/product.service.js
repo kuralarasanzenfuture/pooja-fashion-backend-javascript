@@ -702,6 +702,7 @@ export const createProduct = async (data) => {
         createdVariants.push(createdVariant);
 
         // Process variant items (Level 3 SKU/Size items)
+        let primaryVariantItemId = null;
         const itemsToProcess = Array.isArray(v.items) && v.items.length > 0 ? v.items : null;
         if (itemsToProcess) {
           for (let itIdx = 0; itIdx < itemsToProcess.length; itIdx++) {
@@ -757,6 +758,9 @@ export const createProduct = async (data) => {
               },
               client
             );
+            if (itemIsDefault || !primaryVariantItemId) {
+              primaryVariantItemId = createdItem.id;
+            }
 
             // Item-level prices (Priority: Item override > Variant override > Product default price)
             let pricesForThisItem = [];
@@ -827,6 +831,7 @@ export const createProduct = async (data) => {
             },
             client
           );
+          primaryVariantItemId = createdDefaultItem.id;
 
           let pricesForThisDefaultItem = [];
           if (Array.isArray(v.prices) && v.prices.length > 0) {
@@ -921,6 +926,7 @@ export const createProduct = async (data) => {
               company_id: companyId,
               product_id: productId,
               variant_id: createdVariant.id,
+              variant_item_id: b.variant_item_id || primaryVariantItemId,
               created_by: data.created_by,
             },
             client
@@ -1418,6 +1424,7 @@ export const addProductVariant = async (productId, data) => {
       barcodesToInsert = resolvedBarcodes;
     }
 
+    const defaultInsertedItem = createdItems.find((it) => it.is_default) || createdItems[0];
     for (const b of barcodesToInsert) {
       await productRepository.insertBarcode(
         {
@@ -1425,13 +1432,13 @@ export const addProductVariant = async (productId, data) => {
           company_id: companyId,
           product_id: productId,
           variant_id: createdVariant.id,
+          variant_item_id: b.variant_item_id || defaultInsertedItem?.id,
           created_by: data.created_by,
         },
         client
       );
     }
 
-    const defaultInsertedItem = createdItems.find((it) => it.is_default) || createdItems[0];
     if (Array.isArray(data.prices) && defaultInsertedItem) {
       for (const p of data.prices) {
         const targetItemId = p.variant_item_id || defaultInsertedItem.id;
@@ -1516,6 +1523,7 @@ export const addProductBarcode = async (productId, data) => {
 
   const companyId = data.company_id || product.company_id;
   let variantId = data.variant_id;
+  let variantItemId = data.variant_item_id || null;
   if (!variantId) {
     const variants = await productRepository.findVariantsByProductId(productId);
     variantId = variants.find((v) => v.is_default)?.id || variants[0]?.id;
@@ -1529,7 +1537,7 @@ export const addProductBarcode = async (productId, data) => {
         created_by: data.created_by,
       });
       variantId = createdVariant.id;
-      await productRepository.insertVariantItem({
+      const createdDefaultItem = await productRepository.insertVariantItem({
         company_id: companyId,
         product_id: productId,
         variant_id: variantId,
@@ -1538,7 +1546,16 @@ export const addProductBarcode = async (productId, data) => {
         is_default: true,
         created_by: data.created_by,
       });
+      variantItemId = createdDefaultItem?.id || null;
     }
+  }
+
+  if (!variantItemId) {
+    const items = await productRepository.findVariantItemsByVariantId(variantId);
+    variantItemId = (items.find((it) => it.is_default) || items[0])?.id || null;
+  }
+  if (!variantItemId) {
+    throw new BadRequestError('Variant has no size/unit SKU item yet. Add a SKU item first.');
   }
 
   let barcodeValue = data.barcode ? String(data.barcode).trim() : '';
@@ -1575,6 +1592,7 @@ export const addProductBarcode = async (productId, data) => {
     company_id: companyId,
     product_id: productId,
     variant_id: variantId,
+    variant_item_id: variantItemId,
     created_by: data.created_by,
   });
 };

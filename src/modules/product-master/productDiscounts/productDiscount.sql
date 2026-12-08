@@ -4,6 +4,7 @@
 -- ============================================================================
 
 -- Base query to fetch product discount details with relational joins
+-- Note: SKUs are stored at product_variant_items level (028_product_variant_items.sql)
 -- SELECT_PRODUCT_DISCOUNT_BASE
 SELECT
     pd.id,
@@ -14,7 +15,14 @@ SELECT
     p.product_name,
     p.product_code,
     pd.variant_id,
-    pv.sku AS variant_sku,
+    pv.variant_code,
+    (
+      SELECT pvi.sku
+      FROM product_variant_items pvi
+      WHERE pvi.variant_id = pv.id
+      ORDER BY pvi.is_default DESC, pvi.id ASC
+      LIMIT 1
+    ) AS variant_sku,
     pv.variant_name,
     pd.discount_id,
     d.discount_code,
@@ -23,6 +31,9 @@ SELECT
     d.discount_value,
     d.minimum_quantity,
     d.maximum_discount,
+    d.start_at AS discount_start_at,
+    d.end_at AS discount_end_at,
+    d.is_active AS discount_is_active,
     d.priority,
     d.is_stackable,
     pd.is_primary,
@@ -50,7 +61,14 @@ SELECT
     p.product_name,
     p.product_code,
     pd.variant_id,
-    pv.sku AS variant_sku,
+    pv.variant_code,
+    (
+      SELECT pvi.sku
+      FROM product_variant_items pvi
+      WHERE pvi.variant_id = pv.id
+      ORDER BY pvi.is_default DESC, pvi.id ASC
+      LIMIT 1
+    ) AS variant_sku,
     pv.variant_name,
     pd.discount_id,
     d.discount_code,
@@ -59,8 +77,9 @@ SELECT
     d.discount_value,
     d.minimum_quantity,
     d.maximum_discount,
-    d.start_at,
-    d.end_at,
+    d.start_at AS discount_start_at,
+    d.end_at AS discount_end_at,
+    d.is_active AS discount_is_active,
     d.priority,
     d.is_stackable,
     pd.is_primary,
@@ -85,3 +104,17 @@ ORDER BY
   d.priority DESC,
   pd.id ASC
 LIMIT 1;
+
+-- Get product discount statistics per company (or globally when $1 IS NULL)
+-- GET_PRODUCT_DISCOUNT_STATS
+SELECT
+    COUNT(*)::INT AS total,
+    COUNT(*) FILTER (WHERE pd.is_active = TRUE)::INT AS active,
+    COUNT(*) FILTER (WHERE pd.is_active = FALSE)::INT AS inactive,
+    COUNT(*) FILTER (WHERE pd.is_primary = TRUE)::INT AS primary_mappings,
+    COUNT(*) FILTER (WHERE pd.variant_id IS NULL)::INT AS product_level_mappings,
+    COUNT(*) FILTER (WHERE pd.variant_id IS NOT NULL)::INT AS variant_level_mappings,
+    COUNT(DISTINCT pd.product_id)::INT AS unique_products,
+    COUNT(DISTINCT pd.discount_id)::INT AS unique_discounts
+FROM product_discounts pd
+WHERE ($1::BIGINT IS NULL OR pd.company_id = $1::BIGINT);

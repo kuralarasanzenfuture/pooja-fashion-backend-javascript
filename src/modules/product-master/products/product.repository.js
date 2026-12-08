@@ -902,14 +902,15 @@ export const insertBarcode = async (data, client = null) => {
   const db = client || getPool();
   const query = `
     INSERT INTO product_barcodes (
-      company_id, product_id, variant_id, barcode, barcode_type, is_primary, is_active, created_by
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      company_id, product_id, variant_id, variant_item_id, barcode, barcode_type, is_primary, is_active, created_by
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
     RETURNING *
   `;
   const values = [
     data.company_id,
     data.product_id,
     data.variant_id,
+    data.variant_item_id,
     data.barcode,
     data.barcode_type || 'INTERNAL',
     data.is_primary !== undefined ? data.is_primary : true,

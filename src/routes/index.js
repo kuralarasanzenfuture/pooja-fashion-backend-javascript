@@ -30,6 +30,7 @@ import productPriceRoutes from '../modules/product-master/productPrices/productP
 import taxRoutes from '../modules/product-master/taxes/tax.routes.js';
 import productTaxRoutes from '../modules/product-master/productTaxes/productTax.routes.js';
 import discountRoutes from '../modules/product-master/discounts/discount.routes.js';
+import productDiscountRoutes from '../modules/product-master/productDiscounts/productDiscount.routes.js';
 import authRoutes from '../modules/auth/auth.routes.js';
 
 const router = Router();
@@ -72,6 +73,7 @@ router.use('/product-prices', productPriceRoutes);
 router.use('/taxes', taxRoutes);
 router.use('/product-taxes', productTaxRoutes);
 router.use('/discounts', discountRoutes);
+router.use('/product-discounts', productDiscountRoutes);
 router.use('/product-master', productMasterRoutes);
 
 // v1 API aliases
@@ -82,5 +84,6 @@ router.use('/v1/product-variant-items', productVariantItemRoutes);
 router.use('/v1/variant-items', productVariantItemRoutes);
 router.use('/v1/product-prices', productPriceRoutes);
 router.use('/v1/discounts', discountRoutes);
+router.use('/v1/product-discounts', productDiscountRoutes);
 
 export default router;

@@ -26,6 +26,7 @@ export const toProductBarcodeDTO = (row) => {
         }
       : undefined,
     variant_id: Number(row.variant_id),
+    variant_item_id: row.variant_item_id ? Number(row.variant_item_id) : null,
     variant: row.variant_sku
       ? {
           id: Number(row.variant_id),

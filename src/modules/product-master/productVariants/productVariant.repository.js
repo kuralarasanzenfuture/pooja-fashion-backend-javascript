@@ -468,7 +468,10 @@ export const findFullVariantById = async (id, client = null) => {
       LIMIT 50
       `,
       [id]
-    ),
+    ).catch((err) => {
+      if (err?.code === '42P01') return { rows: [] };
+      throw err;
+    }),
     db.query(
       `
       SELECT pi.*

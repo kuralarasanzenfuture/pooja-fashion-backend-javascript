@@ -226,6 +226,13 @@ const MODULE_DEFINITIONS = [
     controllerBase: 'productTaxController',
   },
   {
+    prefix: '/api/product-discounts',
+    module: 'PRODUCT_DISCOUNT',
+    category: 'PRICING & DISCOUNTS',
+    service: 'ProductDiscountService',
+    controllerBase: 'productDiscountController',
+  },
+  {
     prefix: '/api/discounts',
     module: 'DISCOUNT',
     category: 'PRICING & DISCOUNTS',

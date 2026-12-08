@@ -28,6 +28,12 @@ export const createProductBarcodeSchema = z.object({
     .number({ required_error: 'Variant ID is required' })
     .int('Variant ID must be an integer')
     .positive('Variant ID must be a positive integer'),
+  variant_item_id: z.coerce
+    .number()
+    .int('Variant item ID must be an integer')
+    .positive('Variant item ID must be a positive integer')
+    .optional()
+    .nullable(),
   barcode: z
     .string()
     .trim()
@@ -56,6 +62,7 @@ export const autoGenerateBarcodeSchema = z.object({
   company_id: z.coerce.number().int().positive().optional().nullable(),
   product_id: z.coerce.number().int().positive().optional().nullable(),
   variant_id: z.coerce.number().int().positive().optional().nullable(),
+  variant_item_id: z.coerce.number().int().positive().optional().nullable(),
   barcode_type: z
     .string()
     .trim()

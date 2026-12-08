@@ -585,6 +585,7 @@ export const seedProducts = async ({ companyId, pool: customPool } = {}) => {
       // Maps to track created IDs for this company
       const productIdMap = new Map(); // product_code -> product_id
       const variantIdMap = new Map(); // variant_sku -> variant_id
+      const variantItemIdMap = new Map(); // variant_sku -> variant_item_id
 
       // ----------------------------------------------------
       // 1. Seed Main Products
@@ -853,7 +854,9 @@ export const seedProducts = async ({ companyId, pool: customPool } = {}) => {
           [cId, v.sku]
         );
 
+        let variantItemId;
         if (existingItemRes.rows.length > 0) {
+          variantItemId = existingItemRes.rows[0].id;
           await client.query(
             `UPDATE product_variant_items
              SET product_id = $1,
@@ -873,17 +876,17 @@ export const seedProducts = async ({ companyId, pool: customPool } = {}) => {
               unitId,
               v.is_default,
               v.is_active,
-              existingItemRes.rows[0].id,
+              variantItemId,
             ]
           );
         } else {
-          await client.query(
+          const insertItemRes = await client.query(
             `INSERT INTO product_variant_items (
                company_id, product_id, variant_id, size_group_id, size_id,
                sku, unit_id, track_stock, allow_negative_stock, is_default, is_active, created_by
              ) VALUES (
                $1, $2, $3, $4, $5, $6, $7, TRUE, FALSE, $8, $9, 1
-             )`,
+             ) RETURNING id`,
             [
               cId,
               productId,
@@ -896,7 +899,9 @@ export const seedProducts = async ({ companyId, pool: customPool } = {}) => {
               v.is_active,
             ]
           );
+          variantItemId = insertItemRes.rows[0].id;
         }
+        variantItemIdMap.set(v.sku, variantItemId);
       }
 
       // ----------------------------------------------------
@@ -905,7 +910,8 @@ export const seedProducts = async ({ companyId, pool: customPool } = {}) => {
       for (const b of SAMPLE_BARCODES) {
         const productId = productIdMap.get(b.product_code);
         const variantId = variantIdMap.get(b.variant_sku);
-        if (!productId || !variantId) continue;
+        const variantItemId = variantItemIdMap.get(b.variant_sku);
+        if (!productId || !variantId || !variantItemId) continue;
 
         if (b.is_primary) {
           await client.query(
@@ -924,18 +930,19 @@ export const seedProducts = async ({ companyId, pool: customPool } = {}) => {
             `UPDATE product_barcodes
              SET product_id = $1,
                  variant_id = $2,
-                 barcode_type = $3,
-                 is_primary = $4,
-                 is_active = $5
-             WHERE id = $6`,
-            [productId, variantId, b.barcode_type, b.is_primary, b.is_active, existingBcRes.rows[0].id]
+                 variant_item_id = $3,
+                 barcode_type = $4,
+                 is_primary = $5,
+                 is_active = $6
+             WHERE id = $7`,
+            [productId, variantId, variantItemId, b.barcode_type, b.is_primary, b.is_active, existingBcRes.rows[0].id]
           );
         } else {
           await client.query(
             `INSERT INTO product_barcodes (
-               company_id, product_id, variant_id, barcode, barcode_type, is_primary, is_active, created_by
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, 1)`,
-            [cId, productId, variantId, b.barcode, b.barcode_type, b.is_primary, b.is_active]
+               company_id, product_id, variant_id, variant_item_id, barcode, barcode_type, is_primary, is_active, created_by
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 1)`,
+            [cId, productId, variantId, variantItemId, b.barcode, b.barcode_type, b.is_primary, b.is_active]
           );
         }
         totalBarcodesSeeded++;
@@ -1010,16 +1017,18 @@ export const seedProducts = async ({ companyId, pool: customPool } = {}) => {
       for (const pr of SAMPLE_PRICES) {
         const productId = productIdMap.get(pr.product_code);
         const variantId = variantIdMap.get(pr.variant_sku);
-        if (!productId || !variantId) continue;
+        const variantItemId = variantItemIdMap.get(pr.variant_sku);
+        if (!productId || !variantId || !variantItemId) continue;
 
         const existingPrRes = await client.query(
           `SELECT id FROM product_prices 
            WHERE company_id = $1 
              AND product_id = $2 
-             AND variant_id = $3 
-             AND price_type = $4
+             AND variant_id = $3
+             AND variant_item_id = $4
+             AND price_type = $5
            LIMIT 1`,
-          [cId, productId, variantId, pr.price_type]
+          [cId, productId, variantId, variantItemId, pr.price_type]
         );
 
         if (existingPrRes.rows.length > 0) {
@@ -1048,14 +1057,15 @@ export const seedProducts = async ({ companyId, pool: customPool } = {}) => {
         } else {
           await client.query(
             `INSERT INTO product_prices (
-               company_id, product_id, variant_id, price_type, purchase_price,
+               company_id, product_id, variant_id, variant_item_id, price_type, purchase_price,
                cost_price, mrp, selling_price, min_selling_price, currency_code,
                is_active, created_by
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 1)`,
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 1)`,
             [
               cId,
               productId,
               variantId,
+              variantItemId,
               pr.price_type,
               pr.purchase_price,
               pr.cost_price,

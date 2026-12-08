@@ -392,6 +392,7 @@ export const createProductVariant = async (data) => {
         : [];
 
     let hasDefaultItemAssigned = false;
+    const createdItems = [];
 
     for (let itIdx = 0; itIdx < rawItems.length; itIdx++) {
       const it = rawItems[itIdx];
@@ -455,6 +456,7 @@ export const createProductVariant = async (data) => {
         ]
       );
       const createdItemId = itemRes.rows[0].id;
+      createdItems.push({ id: createdItemId, is_default: itemIsDefault });
 
       // Insert prices for this item + record initial audit history
       const itemPrices =
@@ -503,23 +505,43 @@ export const createProductVariant = async (data) => {
       }
     }
 
-    // Automatic Backend Barcode Generation (ALWAYS runs so every variant has an instant POS barcode!)
-    const barcodeValue =
-      manualBarcode ||
-      (await generateUniqueBarcode({
-        companyId,
-        variantId: createdVariant.id,
-        client,
-      }));
-    const barcodeType = (
-      data.barcode_type || (manualBarcode ? 'EAN' : 'INTERNAL')
-    ).toUpperCase();
+    // Automatic Backend Barcode Generation (ALWAYS runs per created SKU item so every variant/item has an instant POS barcode!)
+    const defaultCreatedItem =
+      createdItems.find((item) => item.is_default) || createdItems[0] || null;
+    if (!defaultCreatedItem) {
+      throw new BadRequestError('Variant must have at least one sellable SKU item');
+    }
 
-    await client.query(
-      `INSERT INTO product_barcodes (company_id, product_id, variant_id, barcode, barcode_type, is_primary, is_active, created_by)
-       VALUES ($1, $2, $3, $4, $5, TRUE, TRUE, $6)`,
-      [companyId, data.product_id, createdVariant.id, barcodeValue, barcodeType, data.created_by || null]
-    );
+    for (const item of createdItems) {
+      const isPrimaryItem = item.id === defaultCreatedItem.id;
+      const useManual = Boolean(manualBarcode) && isPrimaryItem;
+      const barcodeValue = useManual
+        ? manualBarcode
+        : await generateUniqueBarcode({
+            companyId,
+            variantId: createdVariant.id,
+            client,
+          });
+      const barcodeType = useManual
+        ? (data.barcode_type || 'EAN').toUpperCase()
+        : (isPrimaryItem && data.barcode_type ? data.barcode_type : 'INTERNAL').toUpperCase();
+
+      await client.query(
+        `INSERT INTO product_barcodes (
+           company_id, product_id, variant_id, variant_item_id, barcode, barcode_type, is_primary, is_active, created_by
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, $8)`,
+        [
+          companyId,
+          data.product_id,
+          createdVariant.id,
+          item.id,
+          barcodeValue,
+          barcodeType,
+          isPrimaryItem,
+          data.created_by || null,
+        ]
+      );
+    }
 
     // Optional tax assignment
     if (data.tax_id) {

@@ -25,6 +25,7 @@ export const toProductDiscountDTO = (row) => {
     product_name: row.product_name || null,
     product_code: row.product_code || null,
     variant_id: row.variant_id ? String(row.variant_id) : null,
+    variant_code: row.variant_code || null,
     variant_sku: row.variant_sku || null,
     variant_name: row.variant_name || null,
     discount_id: String(row.discount_id),
@@ -34,6 +35,12 @@ export const toProductDiscountDTO = (row) => {
     discount_value: parseNumber(row.discount_value),
     minimum_quantity: parseNumber(row.minimum_quantity),
     maximum_discount: parseNumber(row.maximum_discount),
+    discount_start_at: row.discount_start_at ? new Date(row.discount_start_at).toISOString() : null,
+    discount_end_at: row.discount_end_at ? new Date(row.discount_end_at).toISOString() : null,
+    discount_is_active:
+      row.discount_is_active !== undefined && row.discount_is_active !== null
+        ? Boolean(row.discount_is_active)
+        : null,
     priority: parseInt(row.priority || 0, 10),
     is_stackable: Boolean(row.is_stackable),
     is_primary: Boolean(row.is_primary),
@@ -73,6 +80,7 @@ export const toResolvedDiscountDTO = (row, calc = null) => {
     product_name: row.product_name || null,
     product_code: row.product_code || null,
     variant_id: row.variant_id ? String(row.variant_id) : null,
+    variant_code: row.variant_code || null,
     variant_sku: row.variant_sku || null,
     variant_name: row.variant_name || null,
     discount_id: String(row.discount_id),

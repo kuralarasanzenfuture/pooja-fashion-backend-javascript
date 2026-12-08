@@ -14,6 +14,10 @@ export const PRODUCT_DISCOUNT_SORT_FIELDS = Object.freeze({
   VARIANT_ID: 'variant_id',
   DISCOUNT_ID: 'discount_id',
   PRIORITY: 'priority',
+  IS_PRIMARY: 'is_primary',
+  IS_ACTIVE: 'is_active',
+  DISCOUNT_CODE: 'discount_code',
+  PRODUCT_NAME: 'product_name',
 });
 
 /**
@@ -26,6 +30,7 @@ export const PRODUCT_DISCOUNT_SORT_FIELDS = Object.freeze({
  * @property {string|null} [product_name]
  * @property {string|null} [product_code]
  * @property {string|null} variant_id
+ * @property {string|null} [variant_code]
  * @property {string|null} [variant_sku]
  * @property {string|null} [variant_name]
  * @property {string} discount_id
@@ -35,6 +40,9 @@ export const PRODUCT_DISCOUNT_SORT_FIELDS = Object.freeze({
  * @property {number} [discount_value]
  * @property {number|null} [minimum_quantity]
  * @property {number|null} [maximum_discount]
+ * @property {string|null} [discount_start_at]
+ * @property {string|null} [discount_end_at]
+ * @property {boolean|null} [discount_is_active]
  * @property {number} [priority]
  * @property {boolean} [is_stackable]
  * @property {boolean} is_primary
@@ -45,6 +53,18 @@ export const PRODUCT_DISCOUNT_SORT_FIELDS = Object.freeze({
  * @property {string|null} [updated_by_name]
  * @property {string} created_at
  * @property {string} updated_at
+ */
+
+/**
+ * @typedef {Object} ProductDiscountStatsDTO
+ * @property {number} total
+ * @property {number} active
+ * @property {number} inactive
+ * @property {number} primary_mappings
+ * @property {number} product_level_mappings
+ * @property {number} variant_level_mappings
+ * @property {number} unique_products
+ * @property {number} unique_discounts
  */
 
 /**
