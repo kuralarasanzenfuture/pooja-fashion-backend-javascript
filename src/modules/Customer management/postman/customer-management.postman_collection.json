@@ -1,0 +1,1416 @@
+{
+  "info": {
+    "_postman_id": "pooja-fashion-customer-management-collection-v1",
+    "name": "Pooja Fashion - Customer Management API",
+    "description": "Complete modular Postman v2.1 collection covering all 8 Customer Management tables (036-043): Customer Groups, Customers, Addresses, Contacts, Documents, Ledger & Statements, Receipts, and Receipt Allocations.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{auth_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "0. Authentication & Token Setup",
+      "item": [
+        {
+          "name": "Login (Auto-Save JWT Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  const token = json?.data?.tokens?.accessToken;",
+                  "  if (token) {",
+                  "    pm.collectionVariables.set('auth_token', token);",
+                  "    console.log('Saved auth_token to collection variables');",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"superadmin\",\n  \"password\": \"SuperAdmin@123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Customer Groups (036_customer_groups)",
+      "item": [
+        {
+          "name": "1.1 Seed Default Customer Groups (RETAIL, WHOLESALE, VIP)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201 || pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  const first = json?.data?.customer_groups?.[0];",
+                  "  if (first?.id) pm.collectionVariables.set('group_id', String(first.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": {{company_id}}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-groups/seed-defaults",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-groups", "seed-defaults"]
+            }
+          }
+        },
+        {
+          "name": "1.2 List Customer Groups (Paginated & Filtered)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-groups?page=1&limit=20&company_id={{company_id}}&is_active=true&sort_by=group_name&sort_order=asc",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-groups"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "is_active", "value": "true" },
+                { "key": "search", "value": "", "disabled": true },
+                { "key": "sort_by", "value": "group_name" },
+                { "key": "sort_order", "value": "asc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.3 List All Customer Groups (Unpaginated Dropdown)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-groups/all?company_id={{company_id}}&is_active=true",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-groups", "all"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "is_active", "value": "true" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.4 Get Customer Group Stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-groups/stats?company_id={{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-groups", "stats"],
+              "query": [{ "key": "company_id", "value": "{{company_id}}" }]
+            }
+          }
+        },
+        {
+          "name": "1.5 Check Group Code Availability",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-groups/check-code?company_id={{company_id}}&group_code=CORPORATE",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-groups", "check-code"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "group_code", "value": "CORPORATE" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.6 Get Customer Groups by Company ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-groups/company/{{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-groups", "company", "{{company_id}}"]
+            }
+          }
+        },
+        {
+          "name": "1.7 Get Customer Group by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-groups/{{group_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-groups", "{{group_id}}"]
+            }
+          }
+        },
+        {
+          "name": "1.8 Create Customer Group",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json()?.data?.id;",
+                  "  if (id) pm.collectionVariables.set('group_id', String(id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": {{company_id}},\n  \"group_code\": \"CORPORATE\",\n  \"group_name\": \"Corporate Buyers\",\n  \"description\": \"Institutional uniform & bulk corporate orders\",\n  \"default_credit_limit\": 100000.00,\n  \"default_credit_days\": 45,\n  \"is_active\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-groups",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-groups"]
+            }
+          }
+        },
+        {
+          "name": "1.9 Update Customer Group",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"group_name\": \"Corporate Uniform Buyers\",\n  \"default_credit_limit\": 125000.00,\n  \"default_credit_days\": 30\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-groups/{{group_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-groups", "{{group_id}}"]
+            }
+          }
+        },
+        {
+          "name": "1.10 Toggle Customer Group Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-groups/{{group_id}}/status",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-groups", "{{group_id}}", "status"]
+            }
+          }
+        },
+        {
+          "name": "1.11 Delete Customer Group",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-groups/{{group_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-groups", "{{group_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Customers Master (037_customers)",
+      "item": [
+        {
+          "name": "2.1 List Customers (Search, Filters & Live Balance)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customers?page=1&limit=20&company_id={{company_id}}&status=active&sort_by=display_name&sort_order=asc",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "customer_group_id", "value": "{{group_id}}", "disabled": true },
+                { "key": "customer_type", "value": "business", "disabled": true },
+                { "key": "gst_registration_type", "value": "regular", "disabled": true },
+                { "key": "status", "value": "active" },
+                { "key": "has_outstanding", "value": "true", "disabled": true },
+                { "key": "search", "value": "Ravi", "disabled": true },
+                { "key": "sort_by", "value": "display_name" },
+                { "key": "sort_order", "value": "asc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.2 List All Customers (Unpaginated Selector)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customers/all?company_id={{company_id}}&status=active",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers", "all"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "status", "value": "active" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.3 Get Customer Stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customers/stats?company_id={{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers", "stats"],
+              "query": [{ "key": "company_id", "value": "{{company_id}}" }]
+            }
+          }
+        },
+        {
+          "name": "2.4 Customer Outstanding Report (From Master)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customers/outstanding?company_id={{company_id}}&status=active&only_pending=false",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers", "outstanding"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "status", "value": "active" },
+                { "key": "only_pending", "value": "false" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.5 Check Customer Code Availability",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customers/check-code?company_id={{company_id}}&customer_code=CUS-0001",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers", "check-code"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "customer_code", "value": "CUS-0001" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.6 Get Customers by Company ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customers/company/{{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers", "company", "{{company_id}}"]
+            }
+          }
+        },
+        {
+          "name": "2.7 Get Customer by Code",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customers/code/CUS-0001?company_id={{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers", "code", "CUS-0001"],
+              "query": [{ "key": "company_id", "value": "{{company_id}}" }]
+            }
+          }
+        },
+        {
+          "name": "2.8 Get Customer Full Summary (Addresses, Contacts, Docs & Balance)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customers/{{customer_id}}/summary",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers", "{{customer_id}}", "summary"]
+            }
+          }
+        },
+        {
+          "name": "2.9 Get Customer by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customers/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers", "{{customer_id}}"]
+            }
+          }
+        },
+        {
+          "name": "2.10 Create Individual Customer (Auto Code + Group Inheritance)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json()?.data?.id;",
+                  "  if (id) pm.collectionVariables.set('customer_id', String(id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": {{company_id}},\n  \"customer_group_id\": {{group_id}},\n  \"customer_type\": \"individual\",\n  \"first_name\": \"Ravi\",\n  \"last_name\": \"Kumar\",\n  \"display_name\": \"Ravi Kumar\",\n  \"phone\": \"9876543210\",\n  \"email\": \"ravi.kumar@example.com\",\n  \"gst_registration_type\": \"unregistered\",\n  \"notes\": \"Regular walk-in saree & menswear buyer\",\n  \"status\": \"active\",\n  \"addresses\": [\n    {\n      \"address_type\": \"both\",\n      \"address_name\": \"Home\",\n      \"contact_person\": \"Ravi Kumar\",\n      \"phone\": \"9876543210\",\n      \"address_line1\": \"12 Gandhi Road\",\n      \"city\": \"Krishnagiri\",\n      \"district\": \"Krishnagiri\",\n      \"state\": \"Tamil Nadu\",\n      \"state_code\": \"33\",\n      \"postal_code\": \"635001\",\n      \"is_default_billing\": true,\n      \"is_default_shipping\": true\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customers",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers"]
+            }
+          }
+        },
+        {
+          "name": "2.11 Create Business Customer (GSTIN, PAN, Addresses & Contacts)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json()?.data?.id;",
+                  "  if (id) pm.collectionVariables.set('business_customer_id', String(id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": {{company_id}},\n  \"customer_group_id\": {{group_id}},\n  \"customer_type\": \"business\",\n  \"business_name\": \"Sri Lakshmi Textiles\",\n  \"display_name\": \"Sri Lakshmi Textiles\",\n  \"phone\": \"9876512345\",\n  \"email\": \"accounts@srilakshmitextiles.in\",\n  \"gst_registration_type\": \"regular\",\n  \"gstin\": \"33ABCDE1234F1Z5\",\n  \"pan_number\": \"ABCDE1234F\",\n  \"credit_limit\": 50000.00,\n  \"credit_days\": 30,\n  \"status\": \"active\",\n  \"addresses\": [\n    {\n      \"address_type\": \"billing\",\n      \"address_name\": \"Registered Office\",\n      \"contact_person\": \"Rajesh\",\n      \"phone\": \"9876512345\",\n      \"address_line1\": \"108 Main Bazaar Street\",\n      \"city\": \"Salem\",\n      \"district\": \"Salem\",\n      \"state\": \"Tamil Nadu\",\n      \"state_code\": \"33\",\n      \"postal_code\": \"636001\",\n      \"is_default_billing\": true,\n      \"is_default_shipping\": false\n    },\n    {\n      \"address_type\": \"shipping\",\n      \"address_name\": \"Hosur Godown\",\n      \"contact_person\": \"Suresh\",\n      \"phone\": \"9876512346\",\n      \"address_line1\": \"78 SIPCOT Industrial Estate\",\n      \"city\": \"Hosur\",\n      \"district\": \"Krishnagiri\",\n      \"state\": \"Tamil Nadu\",\n      \"state_code\": \"33\",\n      \"postal_code\": \"635109\",\n      \"is_default_billing\": false,\n      \"is_default_shipping\": true\n    }\n  ],\n  \"contacts\": [\n    {\n      \"contact_name\": \"Rajesh\",\n      \"designation\": \"Owner\",\n      \"phone\": \"9876512345\",\n      \"email\": \"rajesh@srilakshmitextiles.in\",\n      \"is_primary\": true\n    },\n    {\n      \"contact_name\": \"Suresh\",\n      \"designation\": \"Purchase Manager\",\n      \"phone\": \"9876512346\",\n      \"email\": \"suresh@srilakshmitextiles.in\",\n      \"is_primary\": false\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customers",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers"]
+            }
+          }
+        },
+        {
+          "name": "2.12 Update Customer",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"9876543211\",\n  \"credit_limit\": 15000.00,\n  \"credit_days\": 15,\n  \"notes\": \"Updated credit terms after approval\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customers/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers", "{{customer_id}}"]
+            }
+          }
+        },
+        {
+          "name": "2.13 Update Customer Status (active / inactive / blocked)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"active\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customers/{{customer_id}}/status",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers", "{{customer_id}}", "status"]
+            }
+          }
+        },
+        {
+          "name": "2.14 Delete Customer",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customers/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customers", "{{customer_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Customer Addresses (038_customer_addresses)",
+      "item": [
+        {
+          "name": "3.1 List Customer Addresses",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-addresses?page=1&limit=20&company_id={{company_id}}&customer_id={{customer_id}}&is_active=true",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-addresses"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "customer_id", "value": "{{customer_id}}" },
+                { "key": "address_type", "value": "both", "disabled": true },
+                { "key": "is_active", "value": "true" },
+                { "key": "search", "value": "", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.2 Get Addresses by Customer ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-addresses/customer/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-addresses", "customer", "{{customer_id}}"]
+            }
+          }
+        },
+        {
+          "name": "3.3 Get Customer Address by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-addresses/{{address_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-addresses", "{{address_id}}"]
+            }
+          }
+        },
+        {
+          "name": "3.4 Create Customer Address",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json()?.data?.id;",
+                  "  if (id) pm.collectionVariables.set('address_id', String(id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_id\": {{customer_id}},\n  \"address_type\": \"shipping\",\n  \"address_name\": \"Branch Office\",\n  \"contact_person\": \"Ravi Kumar\",\n  \"phone\": \"9876543210\",\n  \"address_line1\": \"22 Bagalur Road\",\n  \"landmark\": \"Near Bus Stand\",\n  \"city\": \"Hosur\",\n  \"district\": \"Krishnagiri\",\n  \"state\": \"Tamil Nadu\",\n  \"state_code\": \"33\",\n  \"postal_code\": \"635109\",\n  \"country\": \"India\",\n  \"is_default_billing\": false,\n  \"is_default_shipping\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-addresses",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-addresses"]
+            }
+          }
+        },
+        {
+          "name": "3.5 Update Customer Address",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address_line2\": \"2nd Floor, Textile Complex\",\n  \"postal_code\": \"635110\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-addresses/{{address_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-addresses", "{{address_id}}"]
+            }
+          }
+        },
+        {
+          "name": "3.6 Set Default Billing Address",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-addresses/{{address_id}}/default-billing",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-addresses", "{{address_id}}", "default-billing"]
+            }
+          }
+        },
+        {
+          "name": "3.7 Set Default Shipping Address",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-addresses/{{address_id}}/default-shipping",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-addresses", "{{address_id}}", "default-shipping"]
+            }
+          }
+        },
+        {
+          "name": "3.8 Toggle Address Active Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-addresses/{{address_id}}/status",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-addresses", "{{address_id}}", "status"]
+            }
+          }
+        },
+        {
+          "name": "3.9 Delete Customer Address",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-addresses/{{address_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-addresses", "{{address_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Customer Contacts (039_customer_contacts)",
+      "item": [
+        {
+          "name": "4.1 List Customer Contacts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-contacts?page=1&limit=20&company_id={{company_id}}&customer_id={{customer_id}}&is_active=true",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-contacts"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "customer_id", "value": "{{customer_id}}" },
+                { "key": "is_active", "value": "true" },
+                { "key": "search", "value": "", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4.2 Get Contacts by Customer ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-contacts/customer/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-contacts", "customer", "{{customer_id}}"]
+            }
+          }
+        },
+        {
+          "name": "4.3 Get Customer Contact by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-contacts/{{contact_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-contacts", "{{contact_id}}"]
+            }
+          }
+        },
+        {
+          "name": "4.4 Create Customer Contact",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json()?.data?.id;",
+                  "  if (id) pm.collectionVariables.set('contact_id', String(id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_id\": {{customer_id}},\n  \"contact_name\": \"Suresh\",\n  \"designation\": \"Purchase Manager\",\n  \"phone\": \"9876512346\",\n  \"email\": \"suresh@srilakshmitextiles.in\",\n  \"is_primary\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-contacts",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-contacts"]
+            }
+          }
+        },
+        {
+          "name": "4.5 Update Customer Contact",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"designation\": \"Head of Procurement\",\n  \"alternate_phone\": \"9876512399\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-contacts/{{contact_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-contacts", "{{contact_id}}"]
+            }
+          }
+        },
+        {
+          "name": "4.6 Set Primary Contact Person",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-contacts/{{contact_id}}/set-primary",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-contacts", "{{contact_id}}", "set-primary"]
+            }
+          }
+        },
+        {
+          "name": "4.7 Toggle Contact Active Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-contacts/{{contact_id}}/status",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-contacts", "{{contact_id}}", "status"]
+            }
+          }
+        },
+        {
+          "name": "4.8 Delete Customer Contact",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-contacts/{{contact_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-contacts", "{{contact_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Customer Documents (040_customer_documents)",
+      "item": [
+        {
+          "name": "5.1 List Customer Documents",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-documents?page=1&limit=20&company_id={{company_id}}&customer_id={{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-documents"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "customer_id", "value": "{{customer_id}}" },
+                { "key": "document_type", "value": "GST_CERTIFICATE", "disabled": true },
+                { "key": "search", "value": "", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.2 Get Documents by Customer ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-documents/customer/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-documents", "customer", "{{customer_id}}"]
+            }
+          }
+        },
+        {
+          "name": "5.3 Get Customer Document by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-documents/{{document_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-documents", "{{document_id}}"]
+            }
+          }
+        },
+        {
+          "name": "5.4 Upload Customer Document File (Multipart Form-Data)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json()?.data?.id;",
+                  "  if (id) pm.collectionVariables.set('document_id', String(id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "customer_id", "value": "{{customer_id}}", "type": "text" },
+                { "key": "document_type", "value": "GST_CERTIFICATE", "type": "text" },
+                { "key": "document_number", "value": "33ABCDE1234F1Z5", "type": "text" },
+                { "key": "remarks", "value": "Verified GST registration certificate", "type": "text" },
+                { "key": "file", "type": "file", "description": "Select PDF, image, or Office document" }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-documents",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-documents"]
+            }
+          }
+        },
+        {
+          "name": "5.5 Save Customer Document Metadata (JSON Storage Ref)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json()?.data?.id;",
+                  "  if (id) pm.collectionVariables.set('document_id', String(id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_id\": {{customer_id}},\n  \"document_type\": \"PAN\",\n  \"document_number\": \"ABCDE1234F\",\n  \"file_name\": \"pan_card.pdf\",\n  \"file_key\": \"customers/docs/pan_card.pdf\",\n  \"file_url\": \"/uploads/customers/docs/pan_card.pdf\",\n  \"mime_type\": \"application/pdf\",\n  \"file_size\": 102400,\n  \"remarks\": \"PAN card metadata reference\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-documents",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-documents"]
+            }
+          }
+        },
+        {
+          "name": "5.6 Update Customer Document Metadata",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"remarks\": \"Updated KYC verification remark\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-documents/{{document_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-documents", "{{document_id}}"]
+            }
+          }
+        },
+        {
+          "name": "5.7 Delete Customer Document",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-documents/{{document_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-documents", "{{document_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Customer Ledger & Statements (041_customer_transactions)",
+      "item": [
+        {
+          "name": "6.1 List Customer Ledger Transactions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-transactions?page=1&limit=20&company_id={{company_id}}&customer_id={{customer_id}}&sort_by=transaction_date&sort_order=desc",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-transactions"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "branch_id", "value": "{{branch_id}}", "disabled": true },
+                { "key": "customer_id", "value": "{{customer_id}}" },
+                { "key": "transaction_type", "value": "sale", "disabled": true },
+                { "key": "from_date", "value": "2026-12-01T00:00:00Z", "disabled": true },
+                { "key": "to_date", "value": "2026-12-31T23:59:59Z", "disabled": true },
+                { "key": "search", "value": "", "disabled": true },
+                { "key": "sort_by", "value": "transaction_date" },
+                { "key": "sort_order", "value": "desc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.2 Customer Real-Time Outstanding Report",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-transactions/outstanding?company_id={{company_id}}&status=active&only_pending=false",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-transactions", "outstanding"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "status", "value": "active" },
+                { "key": "only_pending", "value": "false" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.3 Customer Statement (Running Balance Window Query)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-transactions/statement/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-transactions", "statement", "{{customer_id}}"],
+              "query": [
+                { "key": "from_date", "value": "2026-12-01T00:00:00Z", "disabled": true },
+                { "key": "to_date", "value": "2026-12-31T23:59:59Z", "disabled": true },
+                { "key": "transaction_type", "value": "sale", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.4 Customer Statement (Alias Path)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-transactions/customer/{{customer_id}}/statement",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-transactions", "customer", "{{customer_id}}", "statement"]
+            }
+          }
+        },
+        {
+          "name": "6.5 Get Customer Live Balance Summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-transactions/customer/{{customer_id}}/balance",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-transactions", "customer", "{{customer_id}}", "balance"]
+            }
+          }
+        },
+        {
+          "name": "6.6 Get Customer Transaction by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-transactions/{{transaction_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-transactions", "{{transaction_id}}"]
+            }
+          }
+        },
+        {
+          "name": "6.7 Post Debit Ledger Entry (e.g. Sale / Opening Balance)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json()?.data?.id;",
+                  "  if (id) pm.collectionVariables.set('transaction_id', String(id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_id\": {{customer_id}},\n  \"branch_id\": {{branch_id}},\n  \"transaction_type\": \"sale\",\n  \"reference_type\": \"sales\",\n  \"reference_id\": {{sales_id}},\n  \"reference_no\": \"INV-0001\",\n  \"debit_amount\": 5000.00,\n  \"credit_amount\": 0,\n  \"description\": \"Sales invoice INV-0001\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-transactions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-transactions"]
+            }
+          }
+        },
+        {
+          "name": "6.8 Post Credit Ledger Entry (e.g. Billing sale_payment)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_id\": {{customer_id}},\n  \"branch_id\": {{branch_id}},\n  \"transaction_type\": \"sale_payment\",\n  \"reference_type\": \"sales_payment\",\n  \"reference_id\": {{sales_id}},\n  \"reference_no\": \"INV-0001\",\n  \"debit_amount\": 0,\n  \"credit_amount\": 2000.00,\n  \"description\": \"Payment at billing for INV-0001\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-transactions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-transactions"]
+            }
+          }
+        },
+        {
+          "name": "6.9 Reverse Posted Transaction (Immutable Offset Entry)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Reversing duplicate ledger posting\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-transactions/{{transaction_id}}/reverse",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-transactions", "{{transaction_id}}", "reverse"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Customer Receipts (042_customer_receipts)",
+      "item": [
+        {
+          "name": "7.1 List Customer Receipts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipts?page=1&limit=20&company_id={{company_id}}&customer_id={{customer_id}}&sort_by=receipt_date&sort_order=desc",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipts"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "customer_id", "value": "{{customer_id}}" },
+                { "key": "payment_method", "value": "cash", "disabled": true },
+                { "key": "status", "value": "posted", "disabled": true },
+                { "key": "sort_by", "value": "receipt_date" },
+                { "key": "sort_order", "value": "desc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.2 Get Customer Receipt Stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipts/stats?company_id={{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipts", "stats"],
+              "query": [{ "key": "company_id", "value": "{{company_id}}" }]
+            }
+          }
+        },
+        {
+          "name": "7.3 Get Receipts by Customer ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipts/customer/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipts", "customer", "{{customer_id}}"]
+            }
+          }
+        },
+        {
+          "name": "7.4 Get Allocations for Receipt ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipts/{{receipt_id}}/allocations",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipts", "{{receipt_id}}", "allocations"]
+            }
+          }
+        },
+        {
+          "name": "7.5 Get Customer Receipt by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipts/{{receipt_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipts", "{{receipt_id}}"]
+            }
+          }
+        },
+        {
+          "name": "7.6 Record Posted Receipt (+ Auto Ledger Credit & Allocations)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json()?.data?.id;",
+                  "  if (id) pm.collectionVariables.set('receipt_id', String(id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_id\": {{customer_id}},\n  \"branch_id\": {{branch_id}},\n  \"amount\": 1000.00,\n  \"payment_method\": \"cash\",\n  \"notes\": \"Later cash receipt towards INV-0001\",\n  \"status\": \"posted\",\n  \"allocations\": [\n    {\n      \"sales_id\": {{sales_id}},\n      \"allocated_amount\": 1000.00\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipts",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipts"]
+            }
+          }
+        },
+        {
+          "name": "7.7 Create Draft Receipt (Before Posting)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json()?.data?.id;",
+                  "  if (id) pm.collectionVariables.set('draft_receipt_id', String(id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_id\": {{customer_id}},\n  \"branch_id\": {{branch_id}},\n  \"amount\": 5000.00,\n  \"payment_method\": \"upi\",\n  \"reference_no\": \"UPI-634901234\",\n  \"notes\": \"Pending cheque/UPI clearance draft\",\n  \"status\": \"draft\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipts",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipts"]
+            }
+          }
+        },
+        {
+          "name": "7.8 Post Draft Receipt to Ledger",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allocations\": [\n    {\n      \"sales_id\": 503,\n      \"allocated_amount\": 5000.00\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipts/{{draft_receipt_id}}/post",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipts", "{{draft_receipt_id}}", "post"]
+            }
+          }
+        },
+        {
+          "name": "7.9 Cancel Receipt (Offsetting Ledger Reversal)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cancellation_reason\": \"Payment bounced / reversed\",\n  \"release_allocations\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipts/{{receipt_id}}/cancel",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipts", "{{receipt_id}}", "cancel"]
+            }
+          }
+        },
+        {
+          "name": "7.10 Delete Draft Receipt (Drafts Only)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipts/{{draft_receipt_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipts", "{{draft_receipt_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Customer Receipt Allocations (043_customer_receipt_allocations)",
+      "item": [
+        {
+          "name": "8.1 List Receipt Allocations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipt-allocations?page=1&limit=20&company_id={{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipt-allocations"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "customer_id", "value": "{{customer_id}}", "disabled": true },
+                { "key": "receipt_id", "value": "{{receipt_id}}", "disabled": true },
+                { "key": "sales_id", "value": "{{sales_id}}", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "8.2 Get Allocations by Receipt ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipt-allocations/receipt/{{receipt_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipt-allocations", "receipt", "{{receipt_id}}"]
+            }
+          }
+        },
+        {
+          "name": "8.3 Get Allocations by Sales Invoice ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipt-allocations/sales/{{sales_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipt-allocations", "sales", "{{sales_id}}"]
+            }
+          }
+        },
+        {
+          "name": "8.4 Get Allocation by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipt-allocations/{{allocation_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipt-allocations", "{{allocation_id}}"]
+            }
+          }
+        },
+        {
+          "name": "8.5 Allocate Single Invoice (Row-Locked)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json()?.data?.id;",
+                  "  if (id) pm.collectionVariables.set('allocation_id', String(id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receipt_id\": {{receipt_id}},\n  \"sales_id\": {{sales_id}},\n  \"allocated_amount\": 1000.00\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipt-allocations",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipt-allocations"]
+            }
+          }
+        },
+        {
+          "name": "8.6 Bulk Allocate Receipt Across Multiple Invoices",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receipt_id\": {{receipt_id}},\n  \"allocations\": [\n    { \"sales_id\": 501, \"allocated_amount\": 600.00 },\n    { \"sales_id\": 502, \"allocated_amount\": 400.00 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipt-allocations/bulk",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipt-allocations", "bulk"]
+            }
+          }
+        },
+        {
+          "name": "8.7 Delete Receipt Allocation",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/customer-receipt-allocations/{{allocation_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "customer-receipt-allocations", "{{allocation_id}}"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:5000", "type": "string" },
+    { "key": "auth_token", "value": "", "type": "string" },
+    { "key": "company_id", "value": "1", "type": "string" },
+    { "key": "branch_id", "value": "1", "type": "string" },
+    { "key": "group_id", "value": "1", "type": "string" },
+    { "key": "customer_id", "value": "1", "type": "string" },
+    { "key": "business_customer_id", "value": "3", "type": "string" },
+    { "key": "address_id", "value": "1", "type": "string" },
+    { "key": "contact_id", "value": "1", "type": "string" },
+    { "key": "document_id", "value": "1", "type": "string" },
+    { "key": "transaction_id", "value": "1", "type": "string" },
+    { "key": "receipt_id", "value": "1", "type": "string" },
+    { "key": "draft_receipt_id", "value": "2", "type": "string" },
+    { "key": "allocation_id", "value": "1", "type": "string" },
+    { "key": "sales_id", "value": "501", "type": "string" }
+  ]
+}

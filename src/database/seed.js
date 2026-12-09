@@ -16,6 +16,7 @@ import { seedProductTypes } from './seeders/productType.seeder.js';
 import { seedTaxes } from './seeders/tax.seeder.js';
 import { seedDiscounts } from './seeders/discount.seeder.js';
 import { seedProducts } from './seeders/product.seeder.js';
+import { seedCustomers } from './seeders/customer.seeder.js';
 
 const runSeeders = async () => {
   console.log('🌱 [SEEDER] Starting database seeding process...');
@@ -128,6 +129,13 @@ const runSeeders = async () => {
     const productStats = await seedProducts();
     console.log(
       `✅ [SEEDER:PRODUCTS] ${productStats.totalProductsSeeded} products, ${productStats.totalVariantsSeeded} variants, ${productStats.totalBarcodesSeeded} barcodes, ${productStats.totalImagesSeeded} images, ${productStats.totalPricesSeeded} prices, and ${productStats.totalTaxesSeeded} taxes seeded across ${productStats.totalCompanies} company/companies.`
+    );
+
+    // Step 15: Customer Management (Groups, Customers, Addresses, Contacts, Documents, Ledger, Receipts & Allocations)
+    console.log('\n--- 15. Seeding Customer Management Data for All Companies ---');
+    const customerStats = await seedCustomers();
+    console.log(
+      `✅ [SEEDER:CUSTOMERS] ${customerStats.totalGroupsSeeded} groups, ${customerStats.totalCustomersSeeded} customers, ${customerStats.totalAddressesSeeded} addresses, ${customerStats.totalContactsSeeded} contacts, ${customerStats.totalDocumentsSeeded} documents, ${customerStats.totalTransactionsSeeded} ledger txns, and ${customerStats.totalReceiptsSeeded} receipts seeded across ${customerStats.totalCompanies} company/companies.`
     );
 
     const elapsedMs = Date.now() - startTime;

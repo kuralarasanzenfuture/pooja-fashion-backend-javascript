@@ -6763,6 +6763,163 @@ export const swaggerSpec = {
         },
       },
     },
+    '/customer-groups': {
+      get: {
+        tags: ['Customer Management - Groups'],
+        summary: 'List customer groups with pagination and search',
+        responses: { 200: { description: 'Customer groups retrieved successfully' } },
+      },
+      post: {
+        tags: ['Customer Management - Groups'],
+        summary: 'Create a customer group (Retail, Wholesale, VIP)',
+        responses: { 201: { description: 'Customer group created successfully' } },
+      },
+    },
+    '/customer-groups/seed-defaults': {
+      post: {
+        tags: ['Customer Management - Groups'],
+        summary: 'Seed default customer groups (RETAIL, WHOLESALE, VIP)',
+        responses: { 201: { description: 'Default customer groups seeded successfully' } },
+      },
+    },
+    '/customers': {
+      get: {
+        tags: ['Customer Management - Customers'],
+        summary: 'List customers with search, filters, pagination, and real-time outstanding balance',
+        responses: { 200: { description: 'Customers retrieved successfully' } },
+      },
+      post: {
+        tags: ['Customer Management - Customers'],
+        summary: 'Create customer with optional group credit inheritance, addresses, and contacts',
+        responses: { 201: { description: 'Customer created successfully' } },
+      },
+    },
+    '/customers/outstanding': {
+      get: {
+        tags: ['Customer Management - Customers'],
+        summary: 'Get real-time customer outstanding balances calculated from customer_transactions',
+        responses: { 200: { description: 'Customer outstanding balance report retrieved successfully' } },
+      },
+    },
+    '/customers/{id}/summary': {
+      get: {
+        tags: ['Customer Management - Customers'],
+        summary: 'Get customer profile with addresses, contacts, documents, and balance',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Customer profile summary retrieved successfully' } },
+      },
+    },
+    '/customer-addresses': {
+      get: {
+        tags: ['Customer Management - Addresses'],
+        summary: 'List customer billing and shipping addresses',
+        responses: { 200: { description: 'Customer addresses retrieved successfully' } },
+      },
+      post: {
+        tags: ['Customer Management - Addresses'],
+        summary: 'Create customer billing/shipping address with atomic default handling',
+        responses: { 201: { description: 'Customer address created successfully' } },
+      },
+    },
+    '/customer-contacts': {
+      get: {
+        tags: ['Customer Management - Contacts'],
+        summary: 'List customer contact persons',
+        responses: { 200: { description: 'Customer contacts retrieved successfully' } },
+      },
+      post: {
+        tags: ['Customer Management - Contacts'],
+        summary: 'Create customer contact person with atomic primary flag',
+        responses: { 201: { description: 'Customer contact created successfully' } },
+      },
+    },
+    '/customer-documents': {
+      get: {
+        tags: ['Customer Management - Documents'],
+        summary: 'List customer document metadata references',
+        responses: { 200: { description: 'Customer documents retrieved successfully' } },
+      },
+      post: {
+        tags: ['Customer Management - Documents'],
+        summary: 'Upload customer document file or save object storage metadata reference',
+        responses: { 201: { description: 'Customer document saved successfully' } },
+      },
+    },
+    '/customer-transactions': {
+      get: {
+        tags: ['Customer Management - Ledger & Statements'],
+        summary: 'List immutable customer ledger debit/credit transactions',
+        responses: { 200: { description: 'Customer transactions retrieved successfully' } },
+      },
+      post: {
+        tags: ['Customer Management - Ledger & Statements'],
+        summary: 'Post a debit or credit ledger transaction (XOR validated)',
+        responses: { 201: { description: 'Customer transaction posted successfully' } },
+      },
+    },
+    '/customer-transactions/outstanding': {
+      get: {
+        tags: ['Customer Management - Ledger & Statements'],
+        summary: 'Real-time customer outstanding report from ledger',
+        responses: { 200: { description: 'Customer outstanding report retrieved successfully' } },
+      },
+    },
+    '/customer-transactions/statement/{customerId}': {
+      get: {
+        tags: ['Customer Management - Ledger & Statements'],
+        summary: 'Chronological customer ledger statement with window running_balance',
+        parameters: [{ name: 'customerId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Customer ledger statement retrieved successfully' } },
+      },
+    },
+    '/customer-transactions/{id}/reverse': {
+      post: {
+        tags: ['Customer Management - Ledger & Statements'],
+        summary: 'Create an offsetting reversal entry against a posted transaction',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 201: { description: 'Customer transaction reversed successfully' } },
+      },
+    },
+    '/customer-receipts': {
+      get: {
+        tags: ['Customer Management - Receipts'],
+        summary: 'List customer receipts with allocated and unallocated amounts',
+        responses: { 200: { description: 'Customer receipts retrieved successfully' } },
+      },
+      post: {
+        tags: ['Customer Management - Receipts'],
+        summary: 'Collect customer payment, post receipt ledger credit, and allocate invoices atomically',
+        responses: { 201: { description: 'Customer receipt recorded successfully' } },
+      },
+    },
+    '/customer-receipts/{id}/post': {
+      post: {
+        tags: ['Customer Management - Receipts'],
+        summary: 'Post a draft receipt into customer ledger',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Customer receipt posted to ledger successfully' } },
+      },
+    },
+    '/customer-receipts/{id}/cancel': {
+      post: {
+        tags: ['Customer Management - Receipts'],
+        summary: 'Cancel a receipt and post an offsetting reversal entry to the ledger',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Customer receipt cancelled and reversed successfully' } },
+      },
+    },
+    '/customer-receipt-allocations': {
+      get: {
+        tags: ['Customer Management - Receipt Allocations'],
+        summary: 'List receipt-to-invoice payment allocations',
+        responses: { 200: { description: 'Customer receipt allocations retrieved successfully' } },
+      },
+      post: {
+        tags: ['Customer Management - Receipt Allocations'],
+        summary: 'Allocate a posted receipt to a sales invoice using FOR UPDATE row lock',
+        responses: { 201: { description: 'Receipt allocated to invoice successfully' } },
+      },
+    },
   },
 };
 

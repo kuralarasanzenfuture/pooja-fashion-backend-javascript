@@ -31,6 +31,16 @@ import taxRoutes from '../modules/product-master/taxes/tax.routes.js';
 import productTaxRoutes from '../modules/product-master/productTaxes/productTax.routes.js';
 import discountRoutes from '../modules/product-master/discounts/discount.routes.js';
 import productDiscountRoutes from '../modules/product-master/productDiscounts/productDiscount.routes.js';
+import customerManagementRoutes, {
+  customerGroupRoutes,
+  customerRoutes,
+  customerAddressRoutes,
+  customerContactRoutes,
+  customerDocumentRoutes,
+  customerTransactionRoutes,
+  customerReceiptRoutes,
+  customerReceiptAllocationRoutes,
+} from '../modules/Customer management/customerManagement.routes.js';
 import authRoutes from '../modules/auth/auth.routes.js';
 
 const router = Router();
@@ -75,6 +85,15 @@ router.use('/product-taxes', productTaxRoutes);
 router.use('/discounts', discountRoutes);
 router.use('/product-discounts', productDiscountRoutes);
 router.use('/product-master', productMasterRoutes);
+router.use('/customer-groups', customerGroupRoutes);
+router.use('/customers', customerRoutes);
+router.use('/customer-addresses', customerAddressRoutes);
+router.use('/customer-contacts', customerContactRoutes);
+router.use('/customer-documents', customerDocumentRoutes);
+router.use('/customer-transactions', customerTransactionRoutes);
+router.use('/customer-receipts', customerReceiptRoutes);
+router.use('/customer-receipt-allocations', customerReceiptAllocationRoutes);
+router.use('/customer-management', customerManagementRoutes);
 
 // v1 API aliases
 router.use('/v1/products', productRoutes);
@@ -85,5 +104,14 @@ router.use('/v1/variant-items', productVariantItemRoutes);
 router.use('/v1/product-prices', productPriceRoutes);
 router.use('/v1/discounts', discountRoutes);
 router.use('/v1/product-discounts', productDiscountRoutes);
+router.use('/v1/customer-groups', customerGroupRoutes);
+router.use('/v1/customers', customerRoutes);
+router.use('/v1/customer-addresses', customerAddressRoutes);
+router.use('/v1/customer-contacts', customerContactRoutes);
+router.use('/v1/customer-documents', customerDocumentRoutes);
+router.use('/v1/customer-transactions', customerTransactionRoutes);
+router.use('/v1/customer-receipts', customerReceiptRoutes);
+router.use('/v1/customer-receipt-allocations', customerReceiptAllocationRoutes);
+router.use('/v1/customer-management', customerManagementRoutes);
 
 export default router;
