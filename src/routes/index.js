@@ -50,6 +50,23 @@ import supplierManagementRoutes, {
   supplierDocumentRoutes,
   supplierTransactionRoutes,
 } from '../modules/Supplier Management/supplierManagement.routes.js';
+import stockManagementRoutes, {
+  stockLocationRoutes,
+  stockBalanceRoutes,
+  stockMovementRoutes,
+  stockTransferRoutes,
+  stockAdjustmentRoutes,
+  stockCountRoutes,
+  stockReservationRoutes,
+} from '../modules/Stock Management/stockManagement.routes.js';
+import purchaseManagementRoutes, {
+  purchaseOrderRoutes,
+  goodsReceiptRoutes,
+  purchaseInvoiceRoutes,
+  purchasePaymentRoutes,
+  purchasePaymentAllocationRoutes,
+  purchaseReturnRoutes,
+} from '../modules/Purchase Management/purchaseManagement.routes.js';
 import authRoutes from '../modules/auth/auth.routes.js';
 
 const router = Router();
@@ -111,6 +128,21 @@ router.use('/supplier-bank-accounts', supplierBankAccountRoutes);
 router.use('/supplier-documents', supplierDocumentRoutes);
 router.use('/supplier-transactions', supplierTransactionRoutes);
 router.use('/supplier-management', supplierManagementRoutes);
+router.use('/stock-locations', stockLocationRoutes);
+router.use('/stock-balances', stockBalanceRoutes);
+router.use('/stock-movements', stockMovementRoutes);
+router.use('/stock-transfers', stockTransferRoutes);
+router.use('/stock-adjustments', stockAdjustmentRoutes);
+router.use('/stock-counts', stockCountRoutes);
+router.use('/stock-reservations', stockReservationRoutes);
+router.use('/stock-management', stockManagementRoutes);
+router.use('/purchase-orders', purchaseOrderRoutes);
+router.use('/goods-receipts', goodsReceiptRoutes);
+router.use('/purchase-invoices', purchaseInvoiceRoutes);
+router.use('/purchase-payments', purchasePaymentRoutes);
+router.use('/purchase-payment-allocations', purchasePaymentAllocationRoutes);
+router.use('/purchase-returns', purchaseReturnRoutes);
+router.use('/purchase-management', purchaseManagementRoutes);
 
 // v1 API aliases
 router.use('/v1/products', productRoutes);
@@ -138,5 +170,20 @@ router.use('/v1/supplier-bank-accounts', supplierBankAccountRoutes);
 router.use('/v1/supplier-documents', supplierDocumentRoutes);
 router.use('/v1/supplier-transactions', supplierTransactionRoutes);
 router.use('/v1/supplier-management', supplierManagementRoutes);
+router.use('/v1/stock-locations', stockLocationRoutes);
+router.use('/v1/stock-balances', stockBalanceRoutes);
+router.use('/v1/stock-movements', stockMovementRoutes);
+router.use('/v1/stock-transfers', stockTransferRoutes);
+router.use('/v1/stock-adjustments', stockAdjustmentRoutes);
+router.use('/v1/stock-counts', stockCountRoutes);
+router.use('/v1/stock-reservations', stockReservationRoutes);
+router.use('/v1/stock-management', stockManagementRoutes);
+router.use('/v1/purchase-orders', purchaseOrderRoutes);
+router.use('/v1/goods-receipts', goodsReceiptRoutes);
+router.use('/v1/purchase-invoices', purchaseInvoiceRoutes);
+router.use('/v1/purchase-payments', purchasePaymentRoutes);
+router.use('/v1/purchase-payment-allocations', purchasePaymentAllocationRoutes);
+router.use('/v1/purchase-returns', purchaseReturnRoutes);
+router.use('/v1/purchase-management', purchaseManagementRoutes);
 
 export default router;

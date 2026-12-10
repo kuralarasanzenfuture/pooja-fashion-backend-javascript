@@ -18,6 +18,8 @@ import { seedDiscounts } from './seeders/discount.seeder.js';
 import { seedProducts } from './seeders/product.seeder.js';
 import { seedCustomers } from './seeders/customer.seeder.js';
 import { seedSuppliers } from './seeders/supplier.seeder.js';
+import { seedStock } from './seeders/stock.seeder.js';
+import { seedPurchases } from './seeders/purchase.seeder.js';
 
 const runSeeders = async () => {
   console.log('🌱 [SEEDER] Starting database seeding process...');
@@ -144,6 +146,20 @@ const runSeeders = async () => {
     const supplierStats = await seedSuppliers();
     console.log(
       `✅ [SEEDER:SUPPLIERS] ${supplierStats.totalGroupsSeeded} groups, ${supplierStats.totalSuppliersSeeded} suppliers, ${supplierStats.totalAddressesSeeded} addresses, ${supplierStats.totalContactsSeeded} contacts, ${supplierStats.totalBankAccountsSeeded} bank accounts, ${supplierStats.totalDocumentsSeeded} documents, and ${supplierStats.totalTransactionsSeeded} ledger txns seeded across ${supplierStats.totalCompanies} company/companies.`
+    );
+
+    // Step 17: Stock Management (Locations, Opening Stock, Transfers, Adjustments, Counts & Reservations)
+    console.log('\n--- 17. Seeding Stock Management Data for All Companies ---');
+    const stockStats = await seedStock();
+    console.log(
+      `✅ [SEEDER:STOCK] ${stockStats.totalLocationsSeeded} locations and ${stockStats.totalMovementsSeeded} opening movements seeded across ${stockStats.totalCompanies} company/companies.`
+    );
+
+    // Step 18: Purchase Management (Orders, GRNs, Invoices, Payments, Allocations & Returns)
+    console.log('\n--- 18. Seeding Purchase Management Data for All Companies ---');
+    const purchaseStats = await seedPurchases();
+    console.log(
+      `✅ [SEEDER:PURCHASE] ${purchaseStats.totalOrdersSeeded} POs, ${purchaseStats.totalReceiptsSeeded} GRNs, ${purchaseStats.totalInvoicesSeeded} invoices, ${purchaseStats.totalPaymentsSeeded} payments, and ${purchaseStats.totalReturnsSeeded} returns seeded across ${purchaseStats.totalCompanies} company/companies.`
     );
 
     const elapsedMs = Date.now() - startTime;

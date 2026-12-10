@@ -197,6 +197,54 @@ export const swaggerSpec = {
       name: 'Supplier Management - Ledger & Payables',
       description: 'Immutable supplier Accounts Payable ledger (Credit - Debit), payments, running statement & reversals',
     },
+    {
+      name: 'Stock Management - Locations',
+      description: 'Branch stock storage locations (shop, warehouse, damaged, quarantine, transit)',
+    },
+    {
+      name: 'Stock Management - Balances',
+      description: 'Live on-hand, reserved, available quantity, and moving average cost valuation',
+    },
+    {
+      name: 'Stock Management - Movements',
+      description: 'Immutable inventory ledger (receipts, sales, transfers, adjustments, opening stock)',
+    },
+    {
+      name: 'Stock Management - Transfers',
+      description: 'Inter-location stock transfers with ship and full/partial receive workflows',
+    },
+    {
+      name: 'Stock Management - Adjustments',
+      description: 'Manual stock increase/decrease adjustments for damaged, missing, or excess inventory',
+    },
+    {
+      name: 'Stock Management - Cycle Counts',
+      description: 'Physical stock counts, generated variance calculation, and inventory reconciliation posting',
+    },
+    {
+      name: 'Stock Management - Reservations',
+      description: 'Atomic stock reservations, releases, expirations, and conversion to sales',
+    },
+    {
+      name: 'Purchase Management - Orders',
+      description: 'Supplier purchase orders, approval lifecycle, and receipt fulfillment tracking',
+    },
+    {
+      name: 'Purchase Management - Goods Receipts',
+      description: 'GRNs with accepted/rejected QA quantities, stock receipt posting, and PO updates',
+    },
+    {
+      name: 'Purchase Management - Invoices',
+      description: 'GST-enabled supplier purchase invoices posted automatically to Accounts Payable ledger',
+    },
+    {
+      name: 'Purchase Management - Payments & Allocations',
+      description: 'Supplier payments and row-locked invoice payment allocations',
+    },
+    {
+      name: 'Purchase Management - Returns',
+      description: 'Supplier purchase returns deducting stock and posting supplier ledger credit',
+    },
   ],
   paths: {
     '/health': {
@@ -7410,6 +7458,258 @@ export const swaggerSpec = {
         summary: 'Create an offsetting reversal adjustment entry against a posted supplier transaction',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 201: { description: 'Supplier transaction reversed successfully' } },
+      },
+    },
+    '/stock-locations': {
+      get: {
+        tags: ['Stock Management - Locations'],
+        summary: 'List stock locations (shop, warehouse, damaged, quarantine, transit)',
+        responses: { 200: { description: 'Stock locations retrieved successfully' } },
+      },
+      post: {
+        tags: ['Stock Management - Locations'],
+        summary: 'Create stock location',
+        responses: { 201: { description: 'Stock location created successfully' } },
+      },
+    },
+    '/stock-locations/seed-defaults': {
+      post: {
+        tags: ['Stock Management - Locations'],
+        summary: 'Seed MAIN-SHOP, MAIN-WH, and DAMAGED-BIN stock locations',
+        responses: { 201: { description: 'Default stock locations seeded successfully' } },
+      },
+    },
+    '/stock-balances': {
+      get: {
+        tags: ['Stock Management - Balances'],
+        summary: 'List live inventory balances per location and variant',
+        responses: { 200: { description: 'Stock balances retrieved successfully' } },
+      },
+    },
+    '/stock-balances/summary': {
+      get: {
+        tags: ['Stock Management - Balances'],
+        summary: 'Get live total inventory valuation and quantity summary',
+        responses: { 200: { description: 'Stock summary retrieved successfully' } },
+      },
+    },
+    '/stock-balances/low-stock': {
+      get: {
+        tags: ['Stock Management - Balances'],
+        summary: 'List variants at or below low-stock threshold',
+        responses: { 200: { description: 'Low stock report retrieved successfully' } },
+      },
+    },
+    '/stock-movements': {
+      get: {
+        tags: ['Stock Management - Movements'],
+        summary: 'List immutable stock movement ledger entries',
+        responses: { 200: { description: 'Stock movements retrieved successfully' } },
+      },
+      post: {
+        tags: ['Stock Management - Movements'],
+        summary: 'Post opening stock or manual stock movement',
+        responses: { 201: { description: 'Stock movement posted successfully' } },
+      },
+    },
+    '/stock-transfers': {
+      get: {
+        tags: ['Stock Management - Transfers'],
+        summary: 'List inter-location stock transfers',
+        responses: { 200: { description: 'Stock transfers retrieved successfully' } },
+      },
+      post: {
+        tags: ['Stock Management - Transfers'],
+        summary: 'Create draft stock transfer',
+        responses: { 201: { description: 'Stock transfer created successfully' } },
+      },
+    },
+    '/stock-transfers/{id}/ship': {
+      post: {
+        tags: ['Stock Management - Transfers'],
+        summary: 'Ship transfer and deduct source location stock',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Stock transfer shipped successfully' } },
+      },
+    },
+    '/stock-transfers/{id}/receive': {
+      post: {
+        tags: ['Stock Management - Transfers'],
+        summary: 'Receive full or partial stock transfer into destination location',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Stock transfer received successfully' } },
+      },
+    },
+    '/stock-adjustments': {
+      get: {
+        tags: ['Stock Management - Adjustments'],
+        summary: 'List stock adjustments',
+        responses: { 200: { description: 'Stock adjustments retrieved successfully' } },
+      },
+      post: {
+        tags: ['Stock Management - Adjustments'],
+        summary: 'Create draft or posted stock adjustment',
+        responses: { 201: { description: 'Stock adjustment created successfully' } },
+      },
+    },
+    '/stock-adjustments/{id}/post': {
+      post: {
+        tags: ['Stock Management - Adjustments'],
+        summary: 'Post stock adjustment into movement ledger and balances',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Stock adjustment posted successfully' } },
+      },
+    },
+    '/stock-counts': {
+      get: {
+        tags: ['Stock Management - Cycle Counts'],
+        summary: 'List physical cycle count sheets',
+        responses: { 200: { description: 'Stock counts retrieved successfully' } },
+      },
+      post: {
+        tags: ['Stock Management - Cycle Counts'],
+        summary: 'Create stock count sheet and snapshot system quantities',
+        responses: { 201: { description: 'Stock count created successfully' } },
+      },
+    },
+    '/stock-counts/{id}/complete': {
+      post: {
+        tags: ['Stock Management - Cycle Counts'],
+        summary: 'Record final counted quantities',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Stock count completed successfully' } },
+      },
+    },
+    '/stock-counts/{id}/post': {
+      post: {
+        tags: ['Stock Management - Cycle Counts'],
+        summary: 'Post stock count variances to inventory',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Stock count posted successfully' } },
+      },
+    },
+    '/stock-reservations': {
+      get: {
+        tags: ['Stock Management - Reservations'],
+        summary: 'List stock reservations',
+        responses: { 200: { description: 'Stock reservations retrieved successfully' } },
+      },
+      post: {
+        tags: ['Stock Management - Reservations'],
+        summary: 'Reserve stock with atomic balance lock',
+        responses: { 201: { description: 'Stock reservation created successfully' } },
+      },
+    },
+    '/stock-reservations/{id}/convert': {
+      post: {
+        tags: ['Stock Management - Reservations'],
+        summary: 'Convert active reservation to sale deduction',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Stock reservation converted successfully' } },
+      },
+    },
+    '/purchase-orders': {
+      get: {
+        tags: ['Purchase Management - Orders'],
+        summary: 'List supplier purchase orders',
+        responses: { 200: { description: 'Purchase orders retrieved successfully' } },
+      },
+      post: {
+        tags: ['Purchase Management - Orders'],
+        summary: 'Create supplier purchase order with line items',
+        responses: { 201: { description: 'Purchase order created successfully' } },
+      },
+    },
+    '/purchase-orders/{id}/approve': {
+      post: {
+        tags: ['Purchase Management - Orders'],
+        summary: 'Approve purchase order for receiving and invoicing',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Purchase order approved successfully' } },
+      },
+    },
+    '/goods-receipts': {
+      get: {
+        tags: ['Purchase Management - Goods Receipts'],
+        summary: 'List Goods Receipt Notes (GRNs)',
+        responses: { 200: { description: 'Goods receipts retrieved successfully' } },
+      },
+      post: {
+        tags: ['Purchase Management - Goods Receipts'],
+        summary: 'Create draft or immediately posted GRN',
+        responses: { 201: { description: 'Goods receipt created successfully' } },
+      },
+    },
+    '/goods-receipts/{id}/post': {
+      post: {
+        tags: ['Purchase Management - Goods Receipts'],
+        summary: 'Post GRN accepted quantities to stock_balances, stock_movements & update PO receipt progress',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Goods receipt posted successfully' } },
+      },
+    },
+    '/purchase-invoices': {
+      get: {
+        tags: ['Purchase Management - Invoices'],
+        summary: 'List purchase invoices with GST breakdown and balance_due',
+        responses: { 200: { description: 'Purchase invoices retrieved successfully' } },
+      },
+      post: {
+        tags: ['Purchase Management - Invoices'],
+        summary: 'Create draft or immediately posted purchase invoice',
+        responses: { 201: { description: 'Purchase invoice created successfully' } },
+      },
+    },
+    '/purchase-invoices/{id}/post': {
+      post: {
+        tags: ['Purchase Management - Invoices'],
+        summary: 'Post purchase invoice to supplier Accounts Payable ledger',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Purchase invoice posted successfully' } },
+      },
+    },
+    '/purchase-payments': {
+      get: {
+        tags: ['Purchase Management - Payments & Allocations'],
+        summary: 'List supplier purchase payments with allocation summary',
+        responses: { 200: { description: 'Purchase payments retrieved successfully' } },
+      },
+      post: {
+        tags: ['Purchase Management - Payments & Allocations'],
+        summary: 'Create purchase payment, post debit to supplier ledger & allocate invoices',
+        responses: { 201: { description: 'Purchase payment created successfully' } },
+      },
+    },
+    '/purchase-payment-allocations': {
+      get: {
+        tags: ['Purchase Management - Payments & Allocations'],
+        summary: 'List supplier payment-to-invoice allocations',
+        responses: { 200: { description: 'Purchase payment allocations retrieved successfully' } },
+      },
+      post: {
+        tags: ['Purchase Management - Payments & Allocations'],
+        summary: 'Allocate posted payment to purchase invoice with FOR UPDATE row locks',
+        responses: { 201: { description: 'Payment allocated to purchase invoice successfully' } },
+      },
+    },
+    '/purchase-returns': {
+      get: {
+        tags: ['Purchase Management - Returns'],
+        summary: 'List supplier purchase returns',
+        responses: { 200: { description: 'Purchase returns retrieved successfully' } },
+      },
+      post: {
+        tags: ['Purchase Management - Returns'],
+        summary: 'Create draft or immediately posted purchase return',
+        responses: { 201: { description: 'Purchase return created successfully' } },
+      },
+    },
+    '/purchase-returns/{id}/post': {
+      post: {
+        tags: ['Purchase Management - Returns'],
+        summary: 'Post purchase return to stock_movements and supplier ledger',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Purchase return posted successfully' } },
       },
     },
   },

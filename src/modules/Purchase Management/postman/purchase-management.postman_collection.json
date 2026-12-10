@@ -1,0 +1,542 @@
+{
+  "info": {
+    "_postman_id": "pooja-fashion-purchase-management-collection-v1",
+    "name": "Pooja Fashion - Purchase Management API",
+    "description": "Complete Postman v2.1 collection covering all 10 Purchase Management tables across all 51 endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{auth_token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "0. Authentication & Token Setup",
+      "item": [
+        {
+          "name": "Login (Auto-Save JWT Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const token = pm.response.json()?.data?.tokens?.accessToken;",
+                  "  if (token) pm.collectionVariables.set('auth_token', token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"identifier\": \"superadmin\",\n  \"password\": \"SuperAdmin@123\"\n}" },
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Purchase Orders",
+      "item": [
+        {
+          "name": "1.1 Create Purchase Order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json()?.data;",
+                  "if (d?.id) pm.collectionVariables.set('purchase_order_id', String(d.id));",
+                  "if (Array.isArray(d?.items) && d.items[0]?.id) pm.collectionVariables.set('po_item_id', String(d.items[0].id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"branch_id\": {{branch_id}},\n  \"supplier_id\": {{supplier_id}},\n  \"expected_delivery_date\": \"2026-12-20\",\n  \"supplier_reference\": \"QTN-2026-11\",\n  \"items\": [\n    {\n      \"product_id\": {{product_id}},\n      \"variant_id\": {{variant_id}},\n      \"unit_id\": {{unit_id}},\n      \"ordered_quantity\": 20,\n      \"unit_cost\": 450,\n      \"tax_rate\": 5\n    }\n  ]\n}" },
+            "url": { "raw": "{{base_url}}/api/purchase-orders", "host": ["{{base_url}}"], "path": ["api", "purchase-orders"] }
+          }
+        },
+        {
+          "name": "1.2 List Purchase Orders",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-orders?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-orders"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "1.3 Purchase Order Stats",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-orders/stats?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-orders", "stats"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "1.4 Purchase Orders By Supplier",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-orders/supplier/{{supplier_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-orders", "supplier", "{{supplier_id}}"] }
+          }
+        },
+        {
+          "name": "1.5 Get Purchase Order By ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-orders/{{purchase_order_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-orders", "{{purchase_order_id}}"] }
+          }
+        },
+        {
+          "name": "1.6 Update Draft Purchase Order",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"notes\": \"Deliver before noon\"\n}" },
+            "url": { "raw": "{{base_url}}/api/purchase-orders/{{purchase_order_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-orders", "{{purchase_order_id}}"] }
+          }
+        },
+        {
+          "name": "1.7 Mark Purchase Order Sent",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/purchase-orders/{{purchase_order_id}}/send", "host": ["{{base_url}}"], "path": ["api", "purchase-orders", "{{purchase_order_id}}", "send"] }
+          }
+        },
+        {
+          "name": "1.8 Approve Purchase Order",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/purchase-orders/{{purchase_order_id}}/approve", "host": ["{{base_url}}"], "path": ["api", "purchase-orders", "{{purchase_order_id}}", "approve"] }
+          }
+        },
+        {
+          "name": "1.9 Cancel Purchase Order",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/purchase-orders/{{purchase_order_id}}/cancel", "host": ["{{base_url}}"], "path": ["api", "purchase-orders", "{{purchase_order_id}}", "cancel"] }
+          }
+        },
+        {
+          "name": "1.10 Delete Draft Purchase Order",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/api/purchase-orders/{{purchase_order_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-orders", "{{purchase_order_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Goods Receipts (GRN)",
+      "item": [
+        {
+          "name": "2.1 Create Goods Receipt",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json()?.data;",
+                  "if (d?.id) pm.collectionVariables.set('goods_receipt_id', String(d.id));",
+                  "if (Array.isArray(d?.items) && d.items[0]?.id) pm.collectionVariables.set('grn_item_id', String(d.items[0].id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"branch_id\": {{branch_id}},\n  \"supplier_id\": {{supplier_id}},\n  \"purchase_order_id\": {{purchase_order_id}},\n  \"stock_location_id\": {{location_id}},\n  \"supplier_delivery_reference\": \"DC-2026-088\",\n  \"items\": [\n    {\n      \"purchase_order_item_id\": {{po_item_id}},\n      \"product_id\": {{product_id}},\n      \"variant_id\": {{variant_id}},\n      \"unit_id\": {{unit_id}},\n      \"received_quantity\": 20,\n      \"accepted_quantity\": 19,\n      \"rejected_quantity\": 1,\n      \"unit_cost\": 450,\n      \"rejection_reason\": \"One piece weave defect\"\n    }\n  ]\n}" },
+            "url": { "raw": "{{base_url}}/api/goods-receipts", "host": ["{{base_url}}"], "path": ["api", "goods-receipts"] }
+          }
+        },
+        {
+          "name": "2.2 List Goods Receipts",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/goods-receipts?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "goods-receipts"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "2.3 Get GRNs By Purchase Order",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/goods-receipts/po/{{purchase_order_id}}", "host": ["{{base_url}}"], "path": ["api", "goods-receipts", "po", "{{purchase_order_id}}"] }
+          }
+        },
+        {
+          "name": "2.4 Get GRN By ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/goods-receipts/{{goods_receipt_id}}", "host": ["{{base_url}}"], "path": ["api", "goods-receipts", "{{goods_receipt_id}}"] }
+          }
+        },
+        {
+          "name": "2.5 Update Draft GRN",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"notes\": \"Checked quality in warehouse bay 1\"\n}" },
+            "url": { "raw": "{{base_url}}/api/goods-receipts/{{goods_receipt_id}}", "host": ["{{base_url}}"], "path": ["api", "goods-receipts", "{{goods_receipt_id}}"] }
+          }
+        },
+        {
+          "name": "2.6 Post GRN to Stock",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/goods-receipts/{{goods_receipt_id}}/post", "host": ["{{base_url}}"], "path": ["api", "goods-receipts", "{{goods_receipt_id}}", "post"] }
+          }
+        },
+        {
+          "name": "2.7 Cancel Draft GRN",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/goods-receipts/{{goods_receipt_id}}/cancel", "host": ["{{base_url}}"], "path": ["api", "goods-receipts", "{{goods_receipt_id}}", "cancel"] }
+          }
+        },
+        {
+          "name": "2.8 Delete Draft GRN",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/api/goods-receipts/{{goods_receipt_id}}", "host": ["{{base_url}}"], "path": ["api", "goods-receipts", "{{goods_receipt_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Purchase Invoices",
+      "item": [
+        {
+          "name": "3.1 Create Purchase Invoice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json()?.data;",
+                  "if (d?.id) pm.collectionVariables.set('purchase_invoice_id', String(d.id));",
+                  "if (Array.isArray(d?.items) && d.items[0]?.id) pm.collectionVariables.set('purchase_invoice_item_id', String(d.items[0].id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"branch_id\": {{branch_id}},\n  \"supplier_id\": {{supplier_id}},\n  \"purchase_order_id\": {{purchase_order_id}},\n  \"goods_receipt_id\": {{goods_receipt_id}},\n  \"supplier_invoice_number\": \"SUP-BILL-2026-001\",\n  \"invoice_date\": \"2026-12-10\",\n  \"due_date\": \"2027-01-09\",\n  \"items\": [\n    {\n      \"goods_receipt_item_id\": {{grn_item_id}},\n      \"product_id\": {{product_id}},\n      \"variant_id\": {{variant_id}},\n      \"unit_id\": {{unit_id}},\n      \"quantity\": 19,\n      \"unit_cost\": 450,\n      \"cgst_amount\": 213.75,\n      \"sgst_amount\": 213.75\n    }\n  ]\n}" },
+            "url": { "raw": "{{base_url}}/api/purchase-invoices", "host": ["{{base_url}}"], "path": ["api", "purchase-invoices"] }
+          }
+        },
+        {
+          "name": "3.2 List Purchase Invoices",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-invoices?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-invoices"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "3.3 List Unpaid Purchase Invoices",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-invoices/unpaid?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-invoices", "unpaid"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "3.4 Purchase Invoices By Supplier",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-invoices/supplier/{{supplier_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-invoices", "supplier", "{{supplier_id}}"] }
+          }
+        },
+        {
+          "name": "3.5 Get Purchase Invoice By ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-invoices/{{purchase_invoice_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-invoices", "{{purchase_invoice_id}}"] }
+          }
+        },
+        {
+          "name": "3.6 Update Draft Purchase Invoice",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"notes\": \"Verified supplier GSTIN & e-way bill\"\n}" },
+            "url": { "raw": "{{base_url}}/api/purchase-invoices/{{purchase_invoice_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-invoices", "{{purchase_invoice_id}}"] }
+          }
+        },
+        {
+          "name": "3.7 Post Purchase Invoice",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/purchase-invoices/{{purchase_invoice_id}}/post", "host": ["{{base_url}}"], "path": ["api", "purchase-invoices", "{{purchase_invoice_id}}", "post"] }
+          }
+        },
+        {
+          "name": "3.8 Cancel Purchase Invoice",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/purchase-invoices/{{purchase_invoice_id}}/cancel", "host": ["{{base_url}}"], "path": ["api", "purchase-invoices", "{{purchase_invoice_id}}", "cancel"] }
+          }
+        },
+        {
+          "name": "3.9 Delete Draft Purchase Invoice",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/api/purchase-invoices/{{purchase_invoice_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-invoices", "{{purchase_invoice_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Purchase Payments",
+      "item": [
+        {
+          "name": "4.1 Create Purchase Payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["const id = pm.response.json()?.data?.id; if (id) pm.collectionVariables.set('purchase_payment_id', String(id));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"branch_id\": {{branch_id}},\n  \"supplier_id\": {{supplier_id}},\n  \"payment_method\": \"bank_transfer\",\n  \"amount\": 5000,\n  \"reference_number\": \"UTR-2026-8899\",\n  \"status\": \"posted\",\n  \"notes\": \"NEFT part payment\"\n}" },
+            "url": { "raw": "{{base_url}}/api/purchase-payments", "host": ["{{base_url}}"], "path": ["api", "purchase-payments"] }
+          }
+        },
+        {
+          "name": "4.2 List Purchase Payments",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-payments?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-payments"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "4.3 Purchase Payment Stats",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-payments/stats?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-payments", "stats"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "4.4 Purchase Payments By Supplier",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-payments/supplier/{{supplier_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-payments", "supplier", "{{supplier_id}}"] }
+          }
+        },
+        {
+          "name": "4.5 Get Allocations For Purchase Payment",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-payments/{{purchase_payment_id}}/allocations", "host": ["{{base_url}}"], "path": ["api", "purchase-payments", "{{purchase_payment_id}}", "allocations"] }
+          }
+        },
+        {
+          "name": "4.6 Get Purchase Payment By ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-payments/{{purchase_payment_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-payments", "{{purchase_payment_id}}"] }
+          }
+        },
+        {
+          "name": "4.7 Post Draft Purchase Payment",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": { "raw": "{{base_url}}/api/purchase-payments/{{purchase_payment_id}}/post", "host": ["{{base_url}}"], "path": ["api", "purchase-payments", "{{purchase_payment_id}}", "post"] }
+          }
+        },
+        {
+          "name": "4.8 Cancel Purchase Payment",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/purchase-payments/{{purchase_payment_id}}/cancel", "host": ["{{base_url}}"], "path": ["api", "purchase-payments", "{{purchase_payment_id}}", "cancel"] }
+          }
+        },
+        {
+          "name": "4.9 Delete Draft Purchase Payment",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/api/purchase-payments/{{purchase_payment_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-payments", "{{purchase_payment_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Purchase Payment Allocations",
+      "item": [
+        {
+          "name": "5.1 Allocate Payment to Invoice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["const id = pm.response.json()?.data?.id; if (id) pm.collectionVariables.set('allocation_id', String(id));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"purchase_payment_id\": {{purchase_payment_id}},\n  \"purchase_invoice_id\": {{purchase_invoice_id}},\n  \"allocated_amount\": 5000\n}" },
+            "url": { "raw": "{{base_url}}/api/purchase-payment-allocations", "host": ["{{base_url}}"], "path": ["api", "purchase-payment-allocations"] }
+          }
+        },
+        {
+          "name": "5.2 Bulk Allocate Payment to Invoices",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"purchase_payment_id\": {{purchase_payment_id}},\n  \"allocations\": [{ \"purchase_invoice_id\": {{purchase_invoice_id}}, \"allocated_amount\": 5000 }]\n}" },
+            "url": { "raw": "{{base_url}}/api/purchase-payment-allocations/bulk", "host": ["{{base_url}}"], "path": ["api", "purchase-payment-allocations", "bulk"] }
+          }
+        },
+        {
+          "name": "5.3 List Payment Allocations",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-payment-allocations?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-payment-allocations"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "5.4 Get Allocations By Payment",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-payment-allocations/payment/{{purchase_payment_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-payment-allocations", "payment", "{{purchase_payment_id}}"] }
+          }
+        },
+        {
+          "name": "5.5 Get Allocations By Invoice",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-payment-allocations/invoice/{{purchase_invoice_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-payment-allocations", "invoice", "{{purchase_invoice_id}}"] }
+          }
+        },
+        {
+          "name": "5.6 Get Allocation By ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-payment-allocations/{{allocation_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-payment-allocations", "{{allocation_id}}"] }
+          }
+        },
+        {
+          "name": "5.7 Delete / Release Allocation",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/api/purchase-payment-allocations/{{allocation_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-payment-allocations", "{{allocation_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Purchase Returns",
+      "item": [
+        {
+          "name": "6.1 Create Purchase Return",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["const id = pm.response.json()?.data?.id; if (id) pm.collectionVariables.set('purchase_return_id', String(id));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"branch_id\": {{branch_id}},\n  \"purchase_invoice_id\": {{purchase_invoice_id}},\n  \"settlement_type\": \"supplier_credit\",\n  \"reason\": \"Color shade mismatch on 2 pieces\",\n  \"items\": [{ \"purchase_invoice_item_id\": {{purchase_invoice_item_id}}, \"quantity\": 2 }]\n}" },
+            "url": { "raw": "{{base_url}}/api/purchase-returns", "host": ["{{base_url}}"], "path": ["api", "purchase-returns"] }
+          }
+        },
+        {
+          "name": "6.2 List Purchase Returns",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-returns?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-returns"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "6.3 Get Returns By Purchase Invoice",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-returns/invoice/{{purchase_invoice_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-returns", "invoice", "{{purchase_invoice_id}}"] }
+          }
+        },
+        {
+          "name": "6.4 Get Purchase Return By ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/purchase-returns/{{purchase_return_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-returns", "{{purchase_return_id}}"] }
+          }
+        },
+        {
+          "name": "6.5 Update Draft Purchase Return",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"supplier_credit_note_number\": \"CN-SUP-2026-01\"\n}" },
+            "url": { "raw": "{{base_url}}/api/purchase-returns/{{purchase_return_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-returns", "{{purchase_return_id}}"] }
+          }
+        },
+        {
+          "name": "6.6 Post Purchase Return",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"stock_location_id\": {{location_id}},\n  \"deduct_stock\": true\n}" },
+            "url": { "raw": "{{base_url}}/api/purchase-returns/{{purchase_return_id}}/post", "host": ["{{base_url}}"], "path": ["api", "purchase-returns", "{{purchase_return_id}}", "post"] }
+          }
+        },
+        {
+          "name": "6.7 Cancel Draft Purchase Return",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/purchase-returns/{{purchase_return_id}}/cancel", "host": ["{{base_url}}"], "path": ["api", "purchase-returns", "{{purchase_return_id}}", "cancel"] }
+          }
+        },
+        {
+          "name": "6.8 Delete Draft Purchase Return",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/api/purchase-returns/{{purchase_return_id}}", "host": ["{{base_url}}"], "path": ["api", "purchase-returns", "{{purchase_return_id}}"] }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:5000" },
+    { "key": "auth_token", "value": "" },
+    { "key": "company_id", "value": "1" },
+    { "key": "branch_id", "value": "1" },
+    { "key": "supplier_id", "value": "1" },
+    { "key": "location_id", "value": "1" },
+    { "key": "product_id", "value": "1" },
+    { "key": "variant_id", "value": "1" },
+    { "key": "unit_id", "value": "1" },
+    { "key": "purchase_order_id", "value": "1" },
+    { "key": "po_item_id", "value": "1" },
+    { "key": "goods_receipt_id", "value": "1" },
+    { "key": "grn_item_id", "value": "1" },
+    { "key": "purchase_invoice_id", "value": "1" },
+    { "key": "purchase_invoice_item_id", "value": "1" },
+    { "key": "purchase_payment_id", "value": "1" },
+    { "key": "allocation_id", "value": "1" },
+    { "key": "purchase_return_id", "value": "1" }
+  ]
+}

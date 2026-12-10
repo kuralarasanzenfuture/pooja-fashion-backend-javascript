@@ -1,0 +1,548 @@
+{
+  "info": {
+    "_postman_id": "pooja-fashion-stock-management-collection-v1",
+    "name": "Pooja Fashion - Stock Management API",
+    "description": "Complete Postman v2.1 collection covering all 10 Stock Management tables across all 50 endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{auth_token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "0. Authentication & Token Setup",
+      "item": [
+        {
+          "name": "Login (Auto-Save JWT Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const token = pm.response.json()?.data?.tokens?.accessToken;",
+                  "  if (token) pm.collectionVariables.set('auth_token', token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"identifier\": \"superadmin\",\n  \"password\": \"SuperAdmin@123\"\n}" },
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Stock Locations",
+      "item": [
+        {
+          "name": "1.1 Seed Default Stock Locations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const locs = pm.response.json()?.data?.locations;",
+                  "if (Array.isArray(locs) && locs[0]?.id) pm.collectionVariables.set('location_id', String(locs[0].id));",
+                  "if (Array.isArray(locs) && locs[1]?.id) pm.collectionVariables.set('to_location_id', String(locs[1].id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"branch_id\": {{branch_id}}\n}" },
+            "url": { "raw": "{{base_url}}/api/stock-locations/seed-defaults", "host": ["{{base_url}}"], "path": ["api", "stock-locations", "seed-defaults"] }
+          }
+        },
+        {
+          "name": "1.2 List Stock Locations (Paginated)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/stock-locations?company_id={{company_id}}&page=1&limit=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "stock-locations"],
+              "query": [{ "key": "company_id", "value": "{{company_id}}" }, { "key": "page", "value": "1" }, { "key": "limit", "value": "20" }]
+            }
+          }
+        },
+        {
+          "name": "1.3 Get All Stock Locations (Unpaginated)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-locations/all?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-locations", "all"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "1.4 Get Stock Location Stats",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-locations/stats?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-locations", "stats"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "1.5 Get Stock Locations By Branch",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-locations/branch/{{branch_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-locations", "branch", "{{branch_id}}"] }
+          }
+        },
+        {
+          "name": "1.6 Create Stock Location",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["const id = pm.response.json()?.data?.id; if (id) pm.collectionVariables.set('location_id', String(id));"] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"branch_id\": {{branch_id}},\n  \"location_name\": \"Bridal Wing Floor 2\",\n  \"location_type\": \"shop\",\n  \"is_default\": false\n}" },
+            "url": { "raw": "{{base_url}}/api/stock-locations", "host": ["{{base_url}}"], "path": ["api", "stock-locations"] }
+          }
+        },
+        {
+          "name": "1.7 Get Stock Location By ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-locations/{{location_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-locations", "{{location_id}}"] }
+          }
+        },
+        {
+          "name": "1.8 Update Stock Location",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"description\": \"Updated storage notes\"\n}" },
+            "url": { "raw": "{{base_url}}/api/stock-locations/{{location_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-locations", "{{location_id}}"] }
+          }
+        },
+        {
+          "name": "1.9 Set Default Stock Location",
+          "request": {
+            "method": "PATCH",
+            "url": { "raw": "{{base_url}}/api/stock-locations/{{location_id}}/set-default", "host": ["{{base_url}}"], "path": ["api", "stock-locations", "{{location_id}}", "set-default"] }
+          }
+        },
+        {
+          "name": "1.10 Update Stock Location Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"is_active\": true\n}" },
+            "url": { "raw": "{{base_url}}/api/stock-locations/{{location_id}}/status", "host": ["{{base_url}}"], "path": ["api", "stock-locations", "{{location_id}}", "status"] }
+          }
+        },
+        {
+          "name": "1.11 Delete Stock Location",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/api/stock-locations/{{location_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-locations", "{{location_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Stock Balances",
+      "item": [
+        {
+          "name": "2.1 List Stock Balances",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["const row = pm.response.json()?.data?.[0]; if (row?.id) pm.collectionVariables.set('balance_id', String(row.id));"] }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-balances?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-balances"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "2.2 Stock Balance Valuation Summary",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-balances/summary?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-balances", "summary"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "2.3 Low Stock Report",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-balances/low-stock?company_id={{company_id}}&threshold=5", "host": ["{{base_url}}"], "path": ["api", "stock-balances", "low-stock"], "query": [{ "key": "company_id", "value": "{{company_id}}" }, { "key": "threshold", "value": "5" }] }
+          }
+        },
+        {
+          "name": "2.4 Stock Balances By Location",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-balances/location/{{location_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-balances", "location", "{{location_id}}"] }
+          }
+        },
+        {
+          "name": "2.5 Stock Balances By Variant",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-balances/variant/{{variant_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-balances", "variant", "{{variant_id}}"] }
+          }
+        },
+        {
+          "name": "2.6 Get Stock Balance By ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-balances/{{balance_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-balances", "{{balance_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Stock Movements",
+      "item": [
+        {
+          "name": "3.1 Post Opening Stock Movement",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["const id = pm.response.json()?.data?.id; if (id) pm.collectionVariables.set('movement_id', String(id));"] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"branch_id\": {{branch_id}},\n  \"stock_location_id\": {{location_id}},\n  \"product_id\": {{product_id}},\n  \"variant_id\": {{variant_id}},\n  \"movement_type\": \"opening_stock\",\n  \"quantity_in\": 50,\n  \"quantity_out\": 0,\n  \"unit_cost\": 450,\n  \"remarks\": \"Initial physical showroom stock\"\n}" },
+            "url": { "raw": "{{base_url}}/api/stock-movements", "host": ["{{base_url}}"], "path": ["api", "stock-movements"] }
+          }
+        },
+        {
+          "name": "3.2 List Stock Movements",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-movements?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-movements"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "3.3 Variant Stock Card",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-movements/variant/{{variant_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-movements", "variant", "{{variant_id}}"] }
+          }
+        },
+        {
+          "name": "3.4 Get Stock Movement By ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-movements/{{movement_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-movements", "{{movement_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Stock Transfers",
+      "item": [
+        {
+          "name": "4.1 Create Draft Stock Transfer",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["const id = pm.response.json()?.data?.id; if (id) pm.collectionVariables.set('transfer_id', String(id));"] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"branch_id\": {{branch_id}},\n  \"from_location_id\": {{location_id}},\n  \"to_location_id\": {{to_location_id}},\n  \"notes\": \"Transfer to showroom replenishment\",\n  \"items\": [{ \"product_id\": {{product_id}}, \"variant_id\": {{variant_id}}, \"transfer_quantity\": 5, \"unit_cost\": 450 }]\n}" },
+            "url": { "raw": "{{base_url}}/api/stock-transfers", "host": ["{{base_url}}"], "path": ["api", "stock-transfers"] }
+          }
+        },
+        {
+          "name": "4.2 List Stock Transfers",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-transfers?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-transfers"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "4.3 Get Stock Transfer By ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-transfers/{{transfer_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-transfers", "{{transfer_id}}"] }
+          }
+        },
+        {
+          "name": "4.4 Update Draft Stock Transfer",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"notes\": \"Updated transfer notes\"\n}" },
+            "url": { "raw": "{{base_url}}/api/stock-transfers/{{transfer_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-transfers", "{{transfer_id}}"] }
+          }
+        },
+        {
+          "name": "4.5 Ship Stock Transfer",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/stock-transfers/{{transfer_id}}/ship", "host": ["{{base_url}}"], "path": ["api", "stock-transfers", "{{transfer_id}}", "ship"] }
+          }
+        },
+        {
+          "name": "4.6 Receive Stock Transfer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": { "raw": "{{base_url}}/api/stock-transfers/{{transfer_id}}/receive", "host": ["{{base_url}}"], "path": ["api", "stock-transfers", "{{transfer_id}}", "receive"] }
+          }
+        },
+        {
+          "name": "4.7 Cancel Draft Stock Transfer",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/stock-transfers/{{transfer_id}}/cancel", "host": ["{{base_url}}"], "path": ["api", "stock-transfers", "{{transfer_id}}", "cancel"] }
+          }
+        },
+        {
+          "name": "4.8 Delete Draft Stock Transfer",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/api/stock-transfers/{{transfer_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-transfers", "{{transfer_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Stock Adjustments",
+      "item": [
+        {
+          "name": "5.1 Create Stock Adjustment",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["const id = pm.response.json()?.data?.id; if (id) pm.collectionVariables.set('adjustment_id', String(id));"] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"branch_id\": {{branch_id}},\n  \"stock_location_id\": {{location_id}},\n  \"adjustment_reason\": \"damaged\",\n  \"remarks\": \"Water stained piece write-off\",\n  \"items\": [{ \"product_id\": {{product_id}}, \"variant_id\": {{variant_id}}, \"adjustment_type\": \"decrease\", \"quantity\": 1, \"unit_cost\": 450 }]\n}" },
+            "url": { "raw": "{{base_url}}/api/stock-adjustments", "host": ["{{base_url}}"], "path": ["api", "stock-adjustments"] }
+          }
+        },
+        {
+          "name": "5.2 List Stock Adjustments",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-adjustments?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-adjustments"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "5.3 Get Stock Adjustment By ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-adjustments/{{adjustment_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-adjustments", "{{adjustment_id}}"] }
+          }
+        },
+        {
+          "name": "5.4 Update Draft Stock Adjustment",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"remarks\": \"Verified damaged lot\"\n}" },
+            "url": { "raw": "{{base_url}}/api/stock-adjustments/{{adjustment_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-adjustments", "{{adjustment_id}}"] }
+          }
+        },
+        {
+          "name": "5.5 Post Stock Adjustment",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/stock-adjustments/{{adjustment_id}}/post", "host": ["{{base_url}}"], "path": ["api", "stock-adjustments", "{{adjustment_id}}", "post"] }
+          }
+        },
+        {
+          "name": "5.6 Cancel Draft Stock Adjustment",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/stock-adjustments/{{adjustment_id}}/cancel", "host": ["{{base_url}}"], "path": ["api", "stock-adjustments", "{{adjustment_id}}", "cancel"] }
+          }
+        },
+        {
+          "name": "5.7 Delete Draft Stock Adjustment",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/api/stock-adjustments/{{adjustment_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-adjustments", "{{adjustment_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Stock Counts",
+      "item": [
+        {
+          "name": "6.1 Create Stock Count",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["const id = pm.response.json()?.data?.id; if (id) pm.collectionVariables.set('count_id', String(id));"] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"branch_id\": {{branch_id}},\n  \"stock_location_id\": {{location_id}},\n  \"populate_from_location\": true,\n  \"notes\": \"Monthly physical cycle count\"\n}" },
+            "url": { "raw": "{{base_url}}/api/stock-counts", "host": ["{{base_url}}"], "path": ["api", "stock-counts"] }
+          }
+        },
+        {
+          "name": "6.2 List Stock Counts",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-counts?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-counts"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "6.3 Get Stock Count By ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-counts/{{count_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-counts", "{{count_id}}"] }
+          }
+        },
+        {
+          "name": "6.4 Update Stock Count",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"notes\": \"Updated cycle count sheet\"\n}" },
+            "url": { "raw": "{{base_url}}/api/stock-counts/{{count_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-counts", "{{count_id}}"] }
+          }
+        },
+        {
+          "name": "6.5 Start Stock Count",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/stock-counts/{{count_id}}/start", "host": ["{{base_url}}"], "path": ["api", "stock-counts", "{{count_id}}", "start"] }
+          }
+        },
+        {
+          "name": "6.6 Complete Stock Count",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": { "raw": "{{base_url}}/api/stock-counts/{{count_id}}/complete", "host": ["{{base_url}}"], "path": ["api", "stock-counts", "{{count_id}}", "complete"] }
+          }
+        },
+        {
+          "name": "6.7 Post Stock Count Variances",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/stock-counts/{{count_id}}/post", "host": ["{{base_url}}"], "path": ["api", "stock-counts", "{{count_id}}", "post"] }
+          }
+        },
+        {
+          "name": "6.8 Cancel Stock Count",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/stock-counts/{{count_id}}/cancel", "host": ["{{base_url}}"], "path": ["api", "stock-counts", "{{count_id}}", "cancel"] }
+          }
+        },
+        {
+          "name": "6.9 Delete Draft Stock Count",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/api/stock-counts/{{count_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-counts", "{{count_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Stock Reservations",
+      "item": [
+        {
+          "name": "7.1 Create Stock Reservation",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["const id = pm.response.json()?.data?.id; if (id) pm.collectionVariables.set('reservation_id', String(id));"] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"branch_id\": {{branch_id}},\n  \"stock_location_id\": {{location_id}},\n  \"product_id\": {{product_id}},\n  \"variant_id\": {{variant_id}},\n  \"reference_type\": \"sales_hold\",\n  \"reference_id\": 1001,\n  \"reserved_quantity\": 2,\n  \"remarks\": \"Customer counter hold\"\n}" },
+            "url": { "raw": "{{base_url}}/api/stock-reservations", "host": ["{{base_url}}"], "path": ["api", "stock-reservations"] }
+          }
+        },
+        {
+          "name": "7.2 List Stock Reservations",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-reservations?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-reservations"], "query": [{ "key": "company_id", "value": "{{company_id}}" }] }
+          }
+        },
+        {
+          "name": "7.3 Get Stock Reservation By ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/stock-reservations/{{reservation_id}}", "host": ["{{base_url}}"], "path": ["api", "stock-reservations", "{{reservation_id}}"] }
+          }
+        },
+        {
+          "name": "7.4 Release Stock Reservation",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/stock-reservations/{{reservation_id}}/release", "host": ["{{base_url}}"], "path": ["api", "stock-reservations", "{{reservation_id}}", "release"] }
+          }
+        },
+        {
+          "name": "7.5 Convert Stock Reservation to Sale",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"deduct_stock\": true,\n  \"unit_cost\": 450\n}" },
+            "url": { "raw": "{{base_url}}/api/stock-reservations/{{reservation_id}}/convert", "host": ["{{base_url}}"], "path": ["api", "stock-reservations", "{{reservation_id}}", "convert"] }
+          }
+        },
+        {
+          "name": "7.6 Expire Stock Reservation",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/stock-reservations/{{reservation_id}}/expire", "host": ["{{base_url}}"], "path": ["api", "stock-reservations", "{{reservation_id}}", "expire"] }
+          }
+        },
+        {
+          "name": "7.7 Cancel Stock Reservation",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/stock-reservations/{{reservation_id}}/cancel", "host": ["{{base_url}}"], "path": ["api", "stock-reservations", "{{reservation_id}}", "cancel"] }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:5000" },
+    { "key": "auth_token", "value": "" },
+    { "key": "company_id", "value": "1" },
+    { "key": "branch_id", "value": "1" },
+    { "key": "location_id", "value": "1" },
+    { "key": "to_location_id", "value": "2" },
+    { "key": "product_id", "value": "1" },
+    { "key": "variant_id", "value": "1" },
+    { "key": "balance_id", "value": "1" },
+    { "key": "movement_id", "value": "1" },
+    { "key": "transfer_id", "value": "1" },
+    { "key": "adjustment_id", "value": "1" },
+    { "key": "count_id", "value": "1" },
+    { "key": "reservation_id", "value": "1" }
+  ]
+}
