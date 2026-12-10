@@ -17,6 +17,7 @@ import { seedTaxes } from './seeders/tax.seeder.js';
 import { seedDiscounts } from './seeders/discount.seeder.js';
 import { seedProducts } from './seeders/product.seeder.js';
 import { seedCustomers } from './seeders/customer.seeder.js';
+import { seedSuppliers } from './seeders/supplier.seeder.js';
 
 const runSeeders = async () => {
   console.log('🌱 [SEEDER] Starting database seeding process...');
@@ -136,6 +137,13 @@ const runSeeders = async () => {
     const customerStats = await seedCustomers();
     console.log(
       `✅ [SEEDER:CUSTOMERS] ${customerStats.totalGroupsSeeded} groups, ${customerStats.totalCustomersSeeded} customers, ${customerStats.totalAddressesSeeded} addresses, ${customerStats.totalContactsSeeded} contacts, ${customerStats.totalDocumentsSeeded} documents, ${customerStats.totalTransactionsSeeded} ledger txns, and ${customerStats.totalReceiptsSeeded} receipts seeded across ${customerStats.totalCompanies} company/companies.`
+    );
+
+    // Step 16: Supplier Management (Groups, Suppliers, Addresses, Contacts, Bank Accounts, Documents & Payable Ledger)
+    console.log('\n--- 16. Seeding Supplier Management Data for All Companies ---');
+    const supplierStats = await seedSuppliers();
+    console.log(
+      `✅ [SEEDER:SUPPLIERS] ${supplierStats.totalGroupsSeeded} groups, ${supplierStats.totalSuppliersSeeded} suppliers, ${supplierStats.totalAddressesSeeded} addresses, ${supplierStats.totalContactsSeeded} contacts, ${supplierStats.totalBankAccountsSeeded} bank accounts, ${supplierStats.totalDocumentsSeeded} documents, and ${supplierStats.totalTransactionsSeeded} ledger txns seeded across ${supplierStats.totalCompanies} company/companies.`
     );
 
     const elapsedMs = Date.now() - startTime;

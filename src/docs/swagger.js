@@ -169,6 +169,34 @@ export const swaggerSpec = {
       description:
         'Mapping of discount campaigns to products and variants, primary discount designation, bulk discount assignment, and hierarchical POS checkout discount resolution',
     },
+    {
+      name: 'Supplier Management - Groups',
+      description: 'Supplier classification tiers (Textile, Garment, Fabric, Accessory) & default credit terms',
+    },
+    {
+      name: 'Supplier Management - Suppliers',
+      description: 'Supplier master profiles, GSTIN/PAN validation, group credit inheritance & payable balances',
+    },
+    {
+      name: 'Supplier Management - Addresses',
+      description: 'Office, billing, and warehouse addresses with default billing/shipping flags',
+    },
+    {
+      name: 'Supplier Management - Contacts',
+      description: 'Multiple contact persons per supplier with primary contact designation',
+    },
+    {
+      name: 'Supplier Management - Bank Accounts',
+      description: 'Supplier bank settlement accounts, IFSC & UPI tracking with primary flag',
+    },
+    {
+      name: 'Supplier Management - Documents',
+      description: 'Supplier GST, PAN, agreement, and license document uploads & expiry monitoring',
+    },
+    {
+      name: 'Supplier Management - Ledger & Payables',
+      description: 'Immutable supplier Accounts Payable ledger (Credit - Debit), payments, running statement & reversals',
+    },
   ],
   paths: {
     '/health': {
@@ -6918,6 +6946,470 @@ export const swaggerSpec = {
         tags: ['Customer Management - Receipt Allocations'],
         summary: 'Allocate a posted receipt to a sales invoice using FOR UPDATE row lock',
         responses: { 201: { description: 'Receipt allocated to invoice successfully' } },
+      },
+    },
+    '/supplier-groups': {
+      get: {
+        tags: ['Supplier Management - Groups'],
+        summary: 'List supplier groups with pagination and search',
+        responses: { 200: { description: 'Supplier groups retrieved successfully' } },
+      },
+      post: {
+        tags: ['Supplier Management - Groups'],
+        summary: 'Create a new supplier group',
+        responses: { 201: { description: 'Supplier group created successfully' } },
+      },
+    },
+    '/supplier-groups/all': {
+      get: {
+        tags: ['Supplier Management - Groups'],
+        summary: 'Fetch all supplier groups unpaginated',
+        responses: { 200: { description: 'All supplier groups retrieved successfully' } },
+      },
+    },
+    '/supplier-groups/stats': {
+      get: {
+        tags: ['Supplier Management - Groups'],
+        summary: 'Get supplier group statistics',
+        responses: { 200: { description: 'Supplier group stats retrieved successfully' } },
+      },
+    },
+    '/supplier-groups/check-code': {
+      get: {
+        tags: ['Supplier Management - Groups'],
+        summary: 'Check supplier group code availability',
+        responses: { 200: { description: 'Availability result returned' } },
+      },
+    },
+    '/supplier-groups/company/{companyId}': {
+      get: {
+        tags: ['Supplier Management - Groups'],
+        summary: 'Get supplier groups belonging to a company',
+        parameters: [{ name: 'companyId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier groups retrieved successfully' } },
+      },
+    },
+    '/supplier-groups/seed-defaults': {
+      post: {
+        tags: ['Supplier Management - Groups'],
+        summary: 'Seed default TEXTILE, GARMENT, FABRIC, and ACCESSORY supplier groups',
+        responses: { 201: { description: 'Default supplier groups seeded successfully' } },
+      },
+    },
+    '/supplier-groups/{id}': {
+      get: {
+        tags: ['Supplier Management - Groups'],
+        summary: 'Get supplier group by ID',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier group retrieved successfully' } },
+      },
+      put: {
+        tags: ['Supplier Management - Groups'],
+        summary: 'Update supplier group details',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier group updated successfully' } },
+      },
+      delete: {
+        tags: ['Supplier Management - Groups'],
+        summary: 'Delete supplier group if unlinked',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier group deleted successfully' } },
+      },
+    },
+    '/supplier-groups/{id}/status': {
+      patch: {
+        tags: ['Supplier Management - Groups'],
+        summary: 'Toggle supplier group active status',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier group status updated successfully' } },
+      },
+    },
+    '/suppliers': {
+      get: {
+        tags: ['Supplier Management - Suppliers'],
+        summary: 'List suppliers with filters, pagination, and real-time payable balance',
+        responses: { 200: { description: 'Suppliers retrieved successfully' } },
+      },
+      post: {
+        tags: ['Supplier Management - Suppliers'],
+        summary: 'Create supplier with group credit inheritance, inline relations & opening payable balance',
+        responses: { 201: { description: 'Supplier created successfully' } },
+      },
+    },
+    '/suppliers/all': {
+      get: {
+        tags: ['Supplier Management - Suppliers'],
+        summary: 'Fetch all suppliers unpaginated',
+        responses: { 200: { description: 'All suppliers retrieved successfully' } },
+      },
+    },
+    '/suppliers/stats': {
+      get: {
+        tags: ['Supplier Management - Suppliers'],
+        summary: 'Fetch supplier statistics and payable totals',
+        responses: { 200: { description: 'Supplier statistics retrieved successfully' } },
+      },
+    },
+    '/suppliers/outstanding': {
+      get: {
+        tags: ['Supplier Management - Suppliers'],
+        summary: 'Real-time supplier outstanding payable report (Credit - Debit)',
+        responses: { 200: { description: 'Supplier outstanding payable report retrieved successfully' } },
+      },
+    },
+    '/suppliers/payables': {
+      get: {
+        tags: ['Supplier Management - Suppliers'],
+        summary: 'Alias for real-time supplier payable summary report',
+        responses: { 200: { description: 'Supplier payable summary retrieved successfully' } },
+      },
+    },
+    '/suppliers/check-code': {
+      get: {
+        tags: ['Supplier Management - Suppliers'],
+        summary: 'Check supplier code availability',
+        responses: { 200: { description: 'Supplier code availability checked' } },
+      },
+    },
+    '/suppliers/company/{companyId}': {
+      get: {
+        tags: ['Supplier Management - Suppliers'],
+        summary: 'Get suppliers belonging to a company',
+        parameters: [{ name: 'companyId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Suppliers retrieved successfully' } },
+      },
+    },
+    '/suppliers/code/{supplierCode}': {
+      get: {
+        tags: ['Supplier Management - Suppliers'],
+        summary: 'Lookup supplier by supplier_code',
+        parameters: [{ name: 'supplierCode', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Supplier retrieved successfully' } },
+      },
+    },
+    '/suppliers/{id}/summary': {
+      get: {
+        tags: ['Supplier Management - Suppliers'],
+        summary: 'Fetch 360 supplier summary with addresses, contacts, bank accounts, documents & payable balance',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier summary retrieved successfully' } },
+      },
+    },
+    '/suppliers/{id}': {
+      get: {
+        tags: ['Supplier Management - Suppliers'],
+        summary: 'Get single supplier by ID',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier retrieved successfully' } },
+      },
+      put: {
+        tags: ['Supplier Management - Suppliers'],
+        summary: 'Update supplier details',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier updated successfully' } },
+      },
+      delete: {
+        tags: ['Supplier Management - Suppliers'],
+        summary: 'Delete supplier if no ledger history exists',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier deleted successfully' } },
+      },
+    },
+    '/suppliers/{id}/status': {
+      patch: {
+        tags: ['Supplier Management - Suppliers'],
+        summary: 'Update supplier status (active, inactive, blocked)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier status updated successfully' } },
+      },
+    },
+    '/supplier-addresses': {
+      get: {
+        tags: ['Supplier Management - Addresses'],
+        summary: 'List supplier office, billing, and warehouse addresses',
+        responses: { 200: { description: 'Supplier addresses retrieved successfully' } },
+      },
+      post: {
+        tags: ['Supplier Management - Addresses'],
+        summary: 'Create supplier address with atomic default billing/shipping switches',
+        responses: { 201: { description: 'Supplier address created successfully' } },
+      },
+    },
+    '/supplier-addresses/supplier/{supplierId}': {
+      get: {
+        tags: ['Supplier Management - Addresses'],
+        summary: 'Fetch all addresses for a supplier',
+        parameters: [{ name: 'supplierId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier addresses retrieved successfully' } },
+      },
+    },
+    '/supplier-addresses/{id}': {
+      get: {
+        tags: ['Supplier Management - Addresses'],
+        summary: 'Get supplier address by ID',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier address retrieved successfully' } },
+      },
+      put: {
+        tags: ['Supplier Management - Addresses'],
+        summary: 'Update supplier address',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier address updated successfully' } },
+      },
+      delete: {
+        tags: ['Supplier Management - Addresses'],
+        summary: 'Delete supplier address',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier address deleted successfully' } },
+      },
+    },
+    '/supplier-addresses/{id}/default-billing': {
+      patch: {
+        tags: ['Supplier Management - Addresses'],
+        summary: 'Set address as default billing address',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Default billing address updated successfully' } },
+      },
+    },
+    '/supplier-addresses/{id}/default-shipping': {
+      patch: {
+        tags: ['Supplier Management - Addresses'],
+        summary: 'Set address as default shipping/warehouse address',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Default shipping address updated successfully' } },
+      },
+    },
+    '/supplier-addresses/{id}/status': {
+      patch: {
+        tags: ['Supplier Management - Addresses'],
+        summary: 'Activate or deactivate supplier address',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier address status updated successfully' } },
+      },
+    },
+    '/supplier-contacts': {
+      get: {
+        tags: ['Supplier Management - Contacts'],
+        summary: 'List supplier contact persons',
+        responses: { 200: { description: 'Supplier contacts retrieved successfully' } },
+      },
+      post: {
+        tags: ['Supplier Management - Contacts'],
+        summary: 'Create supplier contact person with atomic is_primary flag',
+        responses: { 201: { description: 'Supplier contact created successfully' } },
+      },
+    },
+    '/supplier-contacts/supplier/{supplierId}': {
+      get: {
+        tags: ['Supplier Management - Contacts'],
+        summary: 'Fetch all contacts for a supplier',
+        parameters: [{ name: 'supplierId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier contacts retrieved successfully' } },
+      },
+    },
+    '/supplier-contacts/{id}': {
+      get: {
+        tags: ['Supplier Management - Contacts'],
+        summary: 'Get supplier contact by ID',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier contact retrieved successfully' } },
+      },
+      put: {
+        tags: ['Supplier Management - Contacts'],
+        summary: 'Update supplier contact person',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier contact updated successfully' } },
+      },
+      delete: {
+        tags: ['Supplier Management - Contacts'],
+        summary: 'Delete supplier contact person',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier contact deleted successfully' } },
+      },
+    },
+    '/supplier-contacts/{id}/set-primary': {
+      patch: {
+        tags: ['Supplier Management - Contacts'],
+        summary: 'Mark contact person as primary contact for supplier',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Primary supplier contact updated successfully' } },
+      },
+    },
+    '/supplier-contacts/{id}/status': {
+      patch: {
+        tags: ['Supplier Management - Contacts'],
+        summary: 'Activate or deactivate supplier contact person',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier contact status updated successfully' } },
+      },
+    },
+    '/supplier-bank-accounts': {
+      get: {
+        tags: ['Supplier Management - Bank Accounts'],
+        summary: 'List supplier bank settlement accounts',
+        responses: { 200: { description: 'Supplier bank accounts retrieved successfully' } },
+      },
+      post: {
+        tags: ['Supplier Management - Bank Accounts'],
+        summary: 'Create supplier bank account with IFSC validation and atomic is_primary flag',
+        responses: { 201: { description: 'Supplier bank account created successfully' } },
+      },
+    },
+    '/supplier-bank-accounts/supplier/{supplierId}': {
+      get: {
+        tags: ['Supplier Management - Bank Accounts'],
+        summary: 'Fetch all bank accounts for a supplier',
+        parameters: [{ name: 'supplierId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier bank accounts retrieved successfully' } },
+      },
+    },
+    '/supplier-bank-accounts/{id}': {
+      get: {
+        tags: ['Supplier Management - Bank Accounts'],
+        summary: 'Get supplier bank account by ID',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier bank account retrieved successfully' } },
+      },
+      put: {
+        tags: ['Supplier Management - Bank Accounts'],
+        summary: 'Update supplier bank account',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier bank account updated successfully' } },
+      },
+      delete: {
+        tags: ['Supplier Management - Bank Accounts'],
+        summary: 'Delete supplier bank account',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier bank account deleted successfully' } },
+      },
+    },
+    '/supplier-bank-accounts/{id}/set-primary': {
+      patch: {
+        tags: ['Supplier Management - Bank Accounts'],
+        summary: 'Mark bank account as primary settlement account',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Primary supplier bank account updated successfully' } },
+      },
+    },
+    '/supplier-bank-accounts/{id}/status': {
+      patch: {
+        tags: ['Supplier Management - Bank Accounts'],
+        summary: 'Activate or deactivate supplier bank account',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier bank account status updated successfully' } },
+      },
+    },
+    '/supplier-documents': {
+      get: {
+        tags: ['Supplier Management - Documents'],
+        summary: 'List supplier documents with expiry and type filters',
+        responses: { 200: { description: 'Supplier documents retrieved successfully' } },
+      },
+      post: {
+        tags: ['Supplier Management - Documents'],
+        summary: 'Upload supplier document file or save storage metadata reference',
+        responses: { 201: { description: 'Supplier document uploaded successfully' } },
+      },
+    },
+    '/supplier-documents/supplier/{supplierId}': {
+      get: {
+        tags: ['Supplier Management - Documents'],
+        summary: 'Fetch all documents uploaded for a supplier',
+        parameters: [{ name: 'supplierId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier documents retrieved successfully' } },
+      },
+    },
+    '/supplier-documents/{id}': {
+      get: {
+        tags: ['Supplier Management - Documents'],
+        summary: 'Get supplier document metadata by ID',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier document retrieved successfully' } },
+      },
+      put: {
+        tags: ['Supplier Management - Documents'],
+        summary: 'Update supplier document metadata',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier document updated successfully' } },
+      },
+      delete: {
+        tags: ['Supplier Management - Documents'],
+        summary: 'Delete supplier document metadata and cleanup uploaded file',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier document deleted successfully' } },
+      },
+    },
+    '/supplier-transactions': {
+      get: {
+        tags: ['Supplier Management - Ledger & Payables'],
+        summary: 'List supplier ledger transactions with pagination and filters',
+        responses: { 200: { description: 'Supplier transactions retrieved successfully' } },
+      },
+      post: {
+        tags: ['Supplier Management - Ledger & Payables'],
+        summary: 'Post immutable supplier debit/credit ledger entry',
+        responses: { 201: { description: 'Supplier ledger transaction posted successfully' } },
+      },
+    },
+    '/supplier-transactions/payment': {
+      post: {
+        tags: ['Supplier Management - Ledger & Payables'],
+        summary: 'Record supplier payment (debit ledger entry) and return updated payable summary',
+        responses: { 201: { description: 'Supplier payment recorded successfully' } },
+      },
+    },
+    '/supplier-transactions/outstanding': {
+      get: {
+        tags: ['Supplier Management - Ledger & Payables'],
+        summary: 'Real-time supplier outstanding payable report (Credit - Debit)',
+        responses: { 200: { description: 'Supplier outstanding report retrieved successfully' } },
+      },
+    },
+    '/supplier-transactions/payables': {
+      get: {
+        tags: ['Supplier Management - Ledger & Payables'],
+        summary: 'Alias for real-time supplier payable report',
+        responses: { 200: { description: 'Supplier payables report retrieved successfully' } },
+      },
+    },
+    '/supplier-transactions/statement/{supplierId}': {
+      get: {
+        tags: ['Supplier Management - Ledger & Payables'],
+        summary: 'Chronological supplier ledger statement with window running_balance (Credit - Debit)',
+        parameters: [{ name: 'supplierId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier ledger statement retrieved successfully' } },
+      },
+    },
+    '/supplier-transactions/supplier/{supplierId}/statement': {
+      get: {
+        tags: ['Supplier Management - Ledger & Payables'],
+        summary: 'Alternate chronological supplier ledger statement endpoint',
+        parameters: [{ name: 'supplierId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier ledger statement retrieved successfully' } },
+      },
+    },
+    '/supplier-transactions/supplier/{supplierId}/balance': {
+      get: {
+        tags: ['Supplier Management - Ledger & Payables'],
+        summary: 'Real-time supplier total_debit, total_credit, and outstanding_payable summary',
+        parameters: [{ name: 'supplierId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier balance retrieved successfully' } },
+      },
+    },
+    '/supplier-transactions/{id}': {
+      get: {
+        tags: ['Supplier Management - Ledger & Payables'],
+        summary: 'Get single supplier ledger transaction by ID',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Supplier transaction retrieved successfully' } },
+      },
+    },
+    '/supplier-transactions/{id}/reverse': {
+      post: {
+        tags: ['Supplier Management - Ledger & Payables'],
+        summary: 'Create an offsetting reversal adjustment entry against a posted supplier transaction',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 201: { description: 'Supplier transaction reversed successfully' } },
       },
     },
   },

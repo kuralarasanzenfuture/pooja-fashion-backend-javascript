@@ -41,6 +41,15 @@ import customerManagementRoutes, {
   customerReceiptRoutes,
   customerReceiptAllocationRoutes,
 } from '../modules/Customer management/customerManagement.routes.js';
+import supplierManagementRoutes, {
+  supplierGroupRoutes,
+  supplierRoutes,
+  supplierAddressRoutes,
+  supplierContactRoutes,
+  supplierBankAccountRoutes,
+  supplierDocumentRoutes,
+  supplierTransactionRoutes,
+} from '../modules/Supplier Management/supplierManagement.routes.js';
 import authRoutes from '../modules/auth/auth.routes.js';
 
 const router = Router();
@@ -94,6 +103,14 @@ router.use('/customer-transactions', customerTransactionRoutes);
 router.use('/customer-receipts', customerReceiptRoutes);
 router.use('/customer-receipt-allocations', customerReceiptAllocationRoutes);
 router.use('/customer-management', customerManagementRoutes);
+router.use('/supplier-groups', supplierGroupRoutes);
+router.use('/suppliers', supplierRoutes);
+router.use('/supplier-addresses', supplierAddressRoutes);
+router.use('/supplier-contacts', supplierContactRoutes);
+router.use('/supplier-bank-accounts', supplierBankAccountRoutes);
+router.use('/supplier-documents', supplierDocumentRoutes);
+router.use('/supplier-transactions', supplierTransactionRoutes);
+router.use('/supplier-management', supplierManagementRoutes);
 
 // v1 API aliases
 router.use('/v1/products', productRoutes);
@@ -113,5 +130,13 @@ router.use('/v1/customer-transactions', customerTransactionRoutes);
 router.use('/v1/customer-receipts', customerReceiptRoutes);
 router.use('/v1/customer-receipt-allocations', customerReceiptAllocationRoutes);
 router.use('/v1/customer-management', customerManagementRoutes);
+router.use('/v1/supplier-groups', supplierGroupRoutes);
+router.use('/v1/suppliers', supplierRoutes);
+router.use('/v1/supplier-addresses', supplierAddressRoutes);
+router.use('/v1/supplier-contacts', supplierContactRoutes);
+router.use('/v1/supplier-bank-accounts', supplierBankAccountRoutes);
+router.use('/v1/supplier-documents', supplierDocumentRoutes);
+router.use('/v1/supplier-transactions', supplierTransactionRoutes);
+router.use('/v1/supplier-management', supplierManagementRoutes);
 
 export default router;

@@ -1,0 +1,1106 @@
+{
+  "info": {
+    "_postman_id": "pooja-fashion-supplier-management-collection-v1",
+    "name": "Pooja Fashion - Supplier Management API",
+    "description": "Complete modular Postman v2.1 collection covering all 7 Supplier Management tables (044-050): Supplier Groups, Suppliers, Addresses, Contacts, Bank Accounts, Documents, and Accounts Payable Ledger & Statements.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{auth_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "0. Authentication & Token Setup",
+      "item": [
+        {
+          "name": "Login (Auto-Save JWT Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  const token = json?.data?.tokens?.accessToken;",
+                  "  if (token) {",
+                  "    pm.collectionVariables.set('auth_token', token);",
+                  "    console.log('Saved auth_token to collection variables');",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"superadmin\",\n  \"password\": \"SuperAdmin@123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Supplier Groups (044_supplier_groups)",
+      "item": [
+        {
+          "name": "1.1 Seed Default Supplier Groups (TEXTILE, GARMENT, FABRIC, ACCESSORY)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201 || pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  const first = json?.data?.supplier_groups?.[0];",
+                  "  if (first?.id) pm.collectionVariables.set('group_id', String(first.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}}\n}" },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-groups/seed-defaults",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-groups", "seed-defaults"]
+            }
+          }
+        },
+        {
+          "name": "1.2 List Supplier Groups (Paginated)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-groups?company_id={{company_id}}&page=1&limit=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-groups"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.3 Get All Supplier Groups (Unpaginated)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-groups/all?company_id={{company_id}}&is_active=true",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-groups", "all"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "is_active", "value": "true" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.4 Get Supplier Group Stats",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-groups/stats?company_id={{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-groups", "stats"],
+              "query": [{ "key": "company_id", "value": "{{company_id}}" }]
+            }
+          }
+        },
+        {
+          "name": "1.5 Check Supplier Group Code Availability",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-groups/check-code?company_id={{company_id}}&group_code=ARTISAN",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-groups", "check-code"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "group_code", "value": "ARTISAN" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.6 Get Supplier Groups By Company",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-groups/company/{{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-groups", "company", "{{company_id}}"]
+            }
+          }
+        },
+        {
+          "name": "1.7 Create Supplier Group",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json?.data?.id) pm.collectionVariables.set('group_id', String(json.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": {{company_id}},\n  \"group_code\": \"WEAVER\",\n  \"group_name\": \"Handloom Weavers\",\n  \"description\": \"Direct Kanchipuram & Banarasi silk weaver societies\",\n  \"default_credit_limit\": 100000,\n  \"default_credit_days\": 30,\n  \"is_active\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-groups",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-groups"]
+            }
+          }
+        },
+        {
+          "name": "1.8 Get Supplier Group By ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-groups/{{group_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-groups", "{{group_id}}"]
+            }
+          }
+        },
+        {
+          "name": "1.9 Update Supplier Group",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"default_credit_limit\": 150000,\n  \"default_credit_days\": 45\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-groups/{{group_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-groups", "{{group_id}}"]
+            }
+          }
+        },
+        {
+          "name": "1.10 Update Supplier Group Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"is_active\": true\n}" },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-groups/{{group_id}}/status",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-groups", "{{group_id}}", "status"]
+            }
+          }
+        },
+        {
+          "name": "1.11 Delete Supplier Group",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-groups/{{group_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-groups", "{{group_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Suppliers Master (045_suppliers)",
+      "item": [
+        {
+          "name": "2.1 Create Supplier (with Inline Address, Contact, Bank & Opening Payable)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json?.data?.id) pm.collectionVariables.set('supplier_id', String(json.data.id));",
+                  "  if (json?.data?.supplier_code) pm.collectionVariables.set('supplier_code', String(json.data.supplier_code));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": {{company_id}},\n  \"branch_id\": {{branch_id}},\n  \"supplier_group_id\": {{group_id}},\n  \"supplier_type\": \"business\",\n  \"supplier_name\": \"Kanchi Silk House Pvt Ltd\",\n  \"display_name\": \"Kanchi Silk House\",\n  \"contact_person\": \"Natarajan V\",\n  \"phone\": \"9840011223\",\n  \"email\": \"accounts@kanchisilk.in\",\n  \"website\": \"https://kanchisilk.in\",\n  \"gst_registration_type\": \"regular\",\n  \"gstin\": \"33AABCK1234F1Z5\",\n  \"pan_number\": \"AABCK1234F\",\n  \"opening_balance\": 10000,\n  \"opening_balance_type\": \"payable\",\n  \"notes\": \"Primary Kanchipuram wedding silk vendor\",\n  \"addresses\": [\n    {\n      \"address_type\": \"both\",\n      \"address_name\": \"Kanchipuram Mill & Billing\",\n      \"address_line1\": \"42 Gandhi Road\",\n      \"city\": \"Kanchipuram\",\n      \"district\": \"Kanchipuram\",\n      \"state\": \"Tamil Nadu\",\n      \"state_code\": \"33\",\n      \"postal_code\": \"631501\",\n      \"is_default_billing\": true,\n      \"is_default_shipping\": true\n    }\n  ],\n  \"contacts\": [\n    {\n      \"contact_name\": \"Natarajan V\",\n      \"designation\": \"Managing Director\",\n      \"phone\": \"9840011223\",\n      \"email\": \"natarajan@kanchisilk.in\",\n      \"is_primary\": true\n    }\n  ],\n  \"bank_accounts\": [\n    {\n      \"bank_name\": \"State Bank of India\",\n      \"branch_name\": \"Kanchipuram Main\",\n      \"account_holder_name\": \"Kanchi Silk House Pvt Ltd\",\n      \"account_number\": \"301122334455\",\n      \"account_type\": \"current\",\n      \"ifsc_code\": \"SBIN0000845\",\n      \"upi_id\": \"kanchisilk@sbi\",\n      \"is_primary\": true\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/suppliers",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers"]
+            }
+          }
+        },
+        {
+          "name": "2.2 List Suppliers (Paginated + Payable Balances)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/suppliers?company_id={{company_id}}&page=1&limit=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.3 Get All Suppliers (Unpaginated)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/suppliers/all?company_id={{company_id}}&status=active",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers", "all"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "status", "value": "active" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.4 Get Supplier Stats",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/suppliers/stats?company_id={{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers", "stats"],
+              "query": [{ "key": "company_id", "value": "{{company_id}}" }]
+            }
+          }
+        },
+        {
+          "name": "2.5 Get Suppliers Outstanding Payable Report",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/suppliers/outstanding?company_id={{company_id}}&page=1&limit=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers", "outstanding"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.6 Get Suppliers Payables Alias Report",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/suppliers/payables?company_id={{company_id}}&only_payable=true",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers", "payables"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "only_payable", "value": "true" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.7 Check Supplier Code Availability",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/suppliers/check-code?company_id={{company_id}}&supplier_code=SUP-9999",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers", "check-code"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "supplier_code", "value": "SUP-9999" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.8 Get Suppliers By Company",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/suppliers/company/{{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers", "company", "{{company_id}}"]
+            }
+          }
+        },
+        {
+          "name": "2.9 Get Supplier By Code",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/suppliers/code/{{supplier_code}}?company_id={{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers", "code", "{{supplier_code}}"],
+              "query": [{ "key": "company_id", "value": "{{company_id}}" }]
+            }
+          }
+        },
+        {
+          "name": "2.10 Get Supplier Summary (360° View)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/suppliers/{{supplier_id}}/summary",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers", "{{supplier_id}}", "summary"]
+            }
+          }
+        },
+        {
+          "name": "2.11 Get Supplier By ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/suppliers/{{supplier_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers", "{{supplier_id}}"]
+            }
+          }
+        },
+        {
+          "name": "2.12 Update Supplier",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"credit_limit\": 200000,\n  \"credit_days\": 45,\n  \"notes\": \"Updated credit terms after annual contract review\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/suppliers/{{supplier_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers", "{{supplier_id}}"]
+            }
+          }
+        },
+        {
+          "name": "2.13 Update Supplier Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"active\"\n}" },
+            "url": {
+              "raw": "{{base_url}}/api/suppliers/{{supplier_id}}/status",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers", "{{supplier_id}}", "status"]
+            }
+          }
+        },
+        {
+          "name": "2.14 Delete Supplier",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/api/suppliers/{{supplier_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers", "{{supplier_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Supplier Addresses (046_supplier_addresses)",
+      "item": [
+        {
+          "name": "3.1 Create Supplier Address",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json?.data?.id) pm.collectionVariables.set('address_id', String(json.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplier_id\": {{supplier_id}},\n  \"address_type\": \"warehouse\",\n  \"address_name\": \"Surat Dispatch Godown\",\n  \"contact_person\": \"Ramesh Bhai\",\n  \"phone\": \"9825012345\",\n  \"address_line1\": \"Plot 18, Textile Ring Road\",\n  \"city\": \"Surat\",\n  \"district\": \"Surat\",\n  \"state\": \"Gujarat\",\n  \"state_code\": \"24\",\n  \"postal_code\": \"395002\",\n  \"is_default_billing\": false,\n  \"is_default_shipping\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-addresses",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-addresses"]
+            }
+          }
+        },
+        {
+          "name": "3.2 List Supplier Addresses (Paginated)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-addresses?company_id={{company_id}}&page=1&limit=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-addresses"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.3 Get Addresses By Supplier ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-addresses/supplier/{{supplier_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-addresses", "supplier", "{{supplier_id}}"]
+            }
+          }
+        },
+        {
+          "name": "3.4 Get Supplier Address By ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-addresses/{{address_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-addresses", "{{address_id}}"]
+            }
+          }
+        },
+        {
+          "name": "3.5 Update Supplier Address",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address_name\": \"Surat Central Warehouse\",\n  \"phone\": \"9825099887\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-addresses/{{address_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-addresses", "{{address_id}}"]
+            }
+          }
+        },
+        {
+          "name": "3.6 Set Default Billing Address",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-addresses/{{address_id}}/default-billing",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-addresses", "{{address_id}}", "default-billing"]
+            }
+          }
+        },
+        {
+          "name": "3.7 Set Default Shipping Address",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-addresses/{{address_id}}/default-shipping",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-addresses", "{{address_id}}", "default-shipping"]
+            }
+          }
+        },
+        {
+          "name": "3.8 Update Supplier Address Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"is_active\": true\n}" },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-addresses/{{address_id}}/status",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-addresses", "{{address_id}}", "status"]
+            }
+          }
+        },
+        {
+          "name": "3.9 Delete Supplier Address",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-addresses/{{address_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-addresses", "{{address_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Supplier Contacts (047_supplier_contacts)",
+      "item": [
+        {
+          "name": "4.1 Create Supplier Contact",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json?.data?.id) pm.collectionVariables.set('contact_id', String(json.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplier_id\": {{supplier_id}},\n  \"contact_name\": \"Meenakshi Sundaram\",\n  \"designation\": \"Accounts Receivable Head\",\n  \"phone\": \"9840066554\",\n  \"email\": \"billing@kanchisilk.in\",\n  \"is_primary\": false\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-contacts",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-contacts"]
+            }
+          }
+        },
+        {
+          "name": "4.2 List Supplier Contacts (Paginated)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-contacts?company_id={{company_id}}&page=1&limit=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-contacts"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4.3 Get Contacts By Supplier ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-contacts/supplier/{{supplier_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-contacts", "supplier", "{{supplier_id}}"]
+            }
+          }
+        },
+        {
+          "name": "4.4 Get Supplier Contact By ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-contacts/{{contact_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-contacts", "{{contact_id}}"]
+            }
+          }
+        },
+        {
+          "name": "4.5 Update Supplier Contact",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"designation\": \"Senior Accounts Manager\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-contacts/{{contact_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-contacts", "{{contact_id}}"]
+            }
+          }
+        },
+        {
+          "name": "4.6 Set Primary Contact",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-contacts/{{contact_id}}/set-primary",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-contacts", "{{contact_id}}", "set-primary"]
+            }
+          }
+        },
+        {
+          "name": "4.7 Update Supplier Contact Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"is_active\": true\n}" },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-contacts/{{contact_id}}/status",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-contacts", "{{contact_id}}", "status"]
+            }
+          }
+        },
+        {
+          "name": "4.8 Delete Supplier Contact",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-contacts/{{contact_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-contacts", "{{contact_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Supplier Bank Accounts (048_supplier_bank_accounts)",
+      "item": [
+        {
+          "name": "5.1 Create Supplier Bank Account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json?.data?.id) pm.collectionVariables.set('bank_account_id', String(json.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplier_id\": {{supplier_id}},\n  \"bank_name\": \"HDFC Bank\",\n  \"branch_name\": \"Kanchipuram Bazaar\",\n  \"account_holder_name\": \"Kanchi Silk House Pvt Ltd\",\n  \"account_number\": \"50200011223344\",\n  \"account_type\": \"current\",\n  \"ifsc_code\": \"HDFC0001234\",\n  \"upi_id\": \"kanchisilks@hdfcbank\",\n  \"is_primary\": false\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-bank-accounts",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-bank-accounts"]
+            }
+          }
+        },
+        {
+          "name": "5.2 List Supplier Bank Accounts (Paginated)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-bank-accounts?company_id={{company_id}}&page=1&limit=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-bank-accounts"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.3 Get Bank Accounts By Supplier ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-bank-accounts/supplier/{{supplier_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-bank-accounts", "supplier", "{{supplier_id}}"]
+            }
+          }
+        },
+        {
+          "name": "5.4 Get Supplier Bank Account By ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-bank-accounts/{{bank_account_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-bank-accounts", "{{bank_account_id}}"]
+            }
+          }
+        },
+        {
+          "name": "5.5 Update Supplier Bank Account",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branch_name\": \"Chennai Mount Road Corporate\",\n  \"ifsc_code\": \"HDFC0000123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-bank-accounts/{{bank_account_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-bank-accounts", "{{bank_account_id}}"]
+            }
+          }
+        },
+        {
+          "name": "5.6 Set Primary Supplier Bank Account",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-bank-accounts/{{bank_account_id}}/set-primary",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-bank-accounts", "{{bank_account_id}}", "set-primary"]
+            }
+          }
+        },
+        {
+          "name": "5.7 Update Supplier Bank Account Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"is_active\": true\n}" },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-bank-accounts/{{bank_account_id}}/status",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-bank-accounts", "{{bank_account_id}}", "status"]
+            }
+          }
+        },
+        {
+          "name": "5.8 Delete Supplier Bank Account",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-bank-accounts/{{bank_account_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-bank-accounts", "{{bank_account_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Supplier Documents (049_supplier_documents)",
+      "item": [
+        {
+          "name": "6.1 Upload / Save Supplier Document Metadata",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json?.data?.id) pm.collectionVariables.set('document_id', String(json.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplier_id\": {{supplier_id}},\n  \"document_type\": \"gst\",\n  \"document_number\": \"33AABCK1234F1Z5\",\n  \"file_name\": \"kanchi-silk-gst-certificate.pdf\",\n  \"file_key\": \"suppliers/company-1/supplier-1/gst-cert.pdf\",\n  \"file_url\": \"/uploads/suppliers/company-1/supplier-1/gst-cert.pdf\",\n  \"mime_type\": \"application/pdf\",\n  \"file_size\": 245760,\n  \"expiry_date\": \"2028-03-31\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-documents",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-documents"]
+            }
+          }
+        },
+        {
+          "name": "6.2 List Supplier Documents (Paginated & Expiry Filter)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-documents?company_id={{company_id}}&page=1&limit=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-documents"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.3 Get Documents By Supplier ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-documents/supplier/{{supplier_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-documents", "supplier", "{{supplier_id}}"]
+            }
+          }
+        },
+        {
+          "name": "6.4 Get Supplier Document By ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-documents/{{document_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-documents", "{{document_id}}"]
+            }
+          }
+        },
+        {
+          "name": "6.5 Update Supplier Document Metadata",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"document_number\": \"33AABCK1234F1Z5-REV1\",\n  \"expiry_date\": \"2029-03-31\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-documents/{{document_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-documents", "{{document_id}}"]
+            }
+          }
+        },
+        {
+          "name": "6.6 Delete Supplier Document",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-documents/{{document_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-documents", "{{document_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Supplier Ledger & Payables (050_supplier_transactions)",
+      "item": [
+        {
+          "name": "7.1 Post Supplier Purchase Ledger Entry (Credit Payable)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json?.data?.id) pm.collectionVariables.set('transaction_id', String(json.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": {{company_id}},\n  \"branch_id\": {{branch_id}},\n  \"supplier_id\": {{supplier_id}},\n  \"transaction_type\": \"purchase\",\n  \"reference_type\": \"purchase_invoice\",\n  \"reference_no\": \"PI-2026-0001\",\n  \"debit_amount\": 0,\n  \"credit_amount\": 25000,\n  \"description\": \"Purchase invoice for 25 Kanchipuram sarees\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-transactions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-transactions"]
+            }
+          }
+        },
+        {
+          "name": "7.2 Record Supplier Payment (Debit Payable)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": {{company_id}},\n  \"branch_id\": {{branch_id}},\n  \"supplier_id\": {{supplier_id}},\n  \"amount\": 15000,\n  \"reference_no\": \"NEFT-88990011\",\n  \"description\": \"NEFT part payment against PI-2026-0001\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-transactions/payment",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-transactions", "payment"]
+            }
+          }
+        },
+        {
+          "name": "7.3 List Supplier Transactions (Paginated)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-transactions?company_id={{company_id}}&supplier_id={{supplier_id}}&page=1&limit=20",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-transactions"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "supplier_id", "value": "{{supplier_id}}" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.4 Get Outstanding Payable Report",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-transactions/outstanding?company_id={{company_id}}&only_payable=true",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-transactions", "outstanding"],
+              "query": [
+                { "key": "company_id", "value": "{{company_id}}" },
+                { "key": "only_payable", "value": "true" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.5 Get Payables Report Alias",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-transactions/payables?company_id={{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-transactions", "payables"],
+              "query": [{ "key": "company_id", "value": "{{company_id}}" }]
+            }
+          }
+        },
+        {
+          "name": "7.6 Get Supplier Statement (by /statement/:supplierId)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-transactions/statement/{{supplier_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-transactions", "statement", "{{supplier_id}}"]
+            }
+          }
+        },
+        {
+          "name": "7.7 Get Supplier Statement (by /supplier/:supplierId/statement)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-transactions/supplier/{{supplier_id}}/statement",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-transactions", "supplier", "{{supplier_id}}", "statement"]
+            }
+          }
+        },
+        {
+          "name": "7.8 Get Supplier Real-Time Balance",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-transactions/supplier/{{supplier_id}}/balance",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-transactions", "supplier", "{{supplier_id}}", "balance"]
+            }
+          }
+        },
+        {
+          "name": "7.9 Get Supplier Transaction By ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/supplier-transactions/{{transaction_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-transactions", "{{transaction_id}}"]
+            }
+          }
+        },
+        {
+          "name": "7.10 Reverse Supplier Transaction",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Reversing duplicate purchase entry\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/supplier-transactions/{{transaction_id}}/reverse",
+              "host": ["{{base_url}}"],
+              "path": ["api", "supplier-transactions", "{{transaction_id}}", "reverse"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:5000" },
+    { "key": "auth_token", "value": "" },
+    { "key": "company_id", "value": "1" },
+    { "key": "branch_id", "value": "1" },
+    { "key": "group_id", "value": "1" },
+    { "key": "supplier_id", "value": "1" },
+    { "key": "supplier_code", "value": "SUP-0001" },
+    { "key": "address_id", "value": "1" },
+    { "key": "contact_id", "value": "1" },
+    { "key": "bank_account_id", "value": "1" },
+    { "key": "document_id", "value": "1" },
+    { "key": "transaction_id", "value": "1" }
+  ]
+}
+
