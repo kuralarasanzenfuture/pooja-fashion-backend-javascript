@@ -62,7 +62,9 @@ export const autoGenerateBarcodeSchema = z.object({
   company_id: z.coerce.number().int().positive().optional().nullable(),
   product_id: z.coerce.number().int().positive().optional().nullable(),
   variant_id: z.coerce.number().int().positive().optional().nullable(),
+  variant_ids: z.array(z.coerce.number().int().positive()).max(200).optional(),
   variant_item_id: z.coerce.number().int().positive().optional().nullable(),
+  barcode_template_id: z.coerce.number().int().positive().optional().nullable(),
   barcode_type: z
     .string()
     .trim()
@@ -70,8 +72,40 @@ export const autoGenerateBarcodeSchema = z.object({
     .refine((val) => BARCODE_TYPES.includes(val), {
       message: `Barcode type must be one of: ${BARCODE_TYPES.join(', ')}`,
     })
-    .default('INTERNAL'),
+    .optional(),
+  prefix: z.string().trim().max(20).optional().nullable(),
+  code_length: z.coerce.number().int().min(6).max(64).optional().nullable(),
+  separator: z.string().max(6).optional().nullable(),
+  include_check_digit: z.preprocess(optionalBooleanPreprocess, z.boolean().optional()).optional(),
   is_primary: z.preprocess(optionalBooleanPreprocess, z.boolean().optional()).optional(),
+});
+
+export const previewBarcodeSchema = z.object({
+  company_id: z.coerce.number().int().positive().optional().nullable(),
+  variant_id: z.coerce.number().int().positive().optional().nullable(),
+  sku: z.string().trim().max(100).optional().nullable(),
+  barcode_template_id: z.coerce.number().int().positive().optional().nullable(),
+  barcode_type: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((val) => !val || BARCODE_TYPES.includes(val), {
+      message: `Barcode type must be one of: ${BARCODE_TYPES.join(', ')}`,
+    })
+    .default('INTERNAL'),
+  prefix: z.string().trim().max(20).optional().nullable(),
+  code_length: z.coerce.number().int().min(6).max(64).optional().nullable(),
+  separator: z.string().max(6).optional().nullable(),
+  include_check_digit: z.preprocess(optionalBooleanPreprocess, z.boolean().optional()).optional(),
+});
+
+export const getMissingVariantsQuerySchema = z.object({
+  company_id: z.coerce.number().int().positive().optional(),
+  companyId: z.coerce.number().int().positive().optional(),
+  product_id: z.coerce.number().int().positive().optional(),
+  productId: z.coerce.number().int().positive().optional(),
+  search: z.string().trim().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(100),
 });
 
 export const updateProductBarcodeSchema = z.object({

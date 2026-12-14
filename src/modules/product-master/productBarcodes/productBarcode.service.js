@@ -2,41 +2,22 @@ import * as productBarcodeRepository from './productBarcode.repository.js';
 import * as companyRepository from '../../companies/company.repository.js';
 import * as productRepository from '../products/product.repository.js';
 import * as productVariantRepository from '../productVariants/productVariant.repository.js';
+import * as barcodeTemplateRepository from '../../barcodeTemplates/barcodeTemplate.repository.js';
+import * as barcodeSettingRepository from '../../barcodeSettings/barcodeSetting.repository.js';
 import { toProductBarcodeDTO, toProductBarcodeListDTO } from './productBarcode.mapper.js';
 import { getDatabasePool } from '../../../database/connection.js';
 import NotFoundError from '../../../shared/errors/NotFoundError.js';
 import BadRequestError from '../../../shared/errors/BadRequestError.js';
 import { getPaginationParams, formatPaginationMeta } from '../../../shared/utils/pagination.js';
+import {
+  calculateEan13CheckDigit,
+  formatGeneratedBarcode,
+} from '../../../shared/utils/barcode.js';
 
-/**
- * Compute GS1 Modulo-10 check digit for a 12-digit EAN-13 numeric base
- */
-export const calculateEan13CheckDigit = (twelveDigits) => {
-  const digits = String(twelveDigits).replace(/\D/g, '').padStart(12, '0').slice(-12);
-  let sum = 0;
-  for (let i = 0; i < 12; i++) {
-    const n = parseInt(digits[i], 10);
-    sum += i % 2 === 0 ? n : n * 3;
-  }
-  return (10 - (sum % 10)) % 10;
-};
+export { calculateEan13CheckDigit };
 
-/**
- * Generate standard GS1-compatible 13-digit internal/retail barcode (GS1 India prefix 890)
- */
-export const generateInternalBarcode = (companyId = 1, variantId = 1, attempt = 0) => {
-  const compStr = String(companyId || 1).replace(/\D/g, '').padStart(3, '0').slice(-3);
-  const varStr = String(variantId || Math.floor(1000 + Math.random() * 9000))
-    .replace(/\D/g, '')
-    .padStart(4, '0')
-    .slice(-4);
-  const entropy = String(
-    Math.floor(10 + ((Date.now() + attempt * 7919 + Math.floor(Math.random() * 89)) % 89))
-  ).padStart(2, '0');
-  const body12 = `890${compStr}${varStr}${entropy}`;
-  const checkDigit = calculateEan13CheckDigit(body12);
-  return `${body12}${checkDigit}`;
-};
+export const generateInternalBarcode = (companyId = 1, variantId = 1, attempt = 0) =>
+  formatGeneratedBarcode({ companyId, variantId, barcodeType: 'INTERNAL', attempt });
 
 /**
  * Generate a collision-free unique barcode verified against database records
@@ -44,16 +25,31 @@ export const generateInternalBarcode = (companyId = 1, variantId = 1, attempt = 
 export const generateUniqueBarcode = async ({
   companyId = 1,
   variantId = 1,
+  sku = '',
+  barcodeType = 'INTERNAL',
+  prefix = '',
+  codeLength = 13,
+  separator = '',
+  includeCheckDigit = true,
   client = null,
 } = {}) => {
   for (let attempt = 0; attempt < 25; attempt++) {
-    const candidate = generateInternalBarcode(companyId, variantId, attempt);
+    const candidate = formatGeneratedBarcode({
+      companyId,
+      variantId,
+      sku,
+      barcodeType,
+      prefix,
+      codeLength,
+      separator,
+      includeCheckDigit,
+      attempt,
+    });
     const exists = await productBarcodeRepository.existsByBarcode(companyId, candidate, null, client);
     if (!exists) {
       return candidate;
     }
   }
-  // Fallback timestamp entropy if heavy concurrent batch
   const ts12 = `890${String(companyId || 1).padStart(2, '0').slice(-2)}${Date.now().toString().slice(-7)}`;
   return `${ts12}${calculateEan13CheckDigit(ts12)}`;
 };
@@ -210,7 +206,16 @@ export const createProductBarcode = async (data) => {
 
   const shouldAutoGen = !data.barcode || !String(data.barcode).trim() || data.auto_generate === true;
   const barcode = shouldAutoGen
-    ? await generateUniqueBarcode({ companyId, variantId })
+    ? await generateUniqueBarcode({
+        companyId,
+        variantId,
+        sku: data.sku || '',
+        barcodeType: data.barcode_type || 'INTERNAL',
+        prefix: data.prefix || '',
+        codeLength: data.code_length || 13,
+        separator: data.separator || '',
+        includeCheckDigit: data.include_check_digit !== false,
+      })
     : String(data.barcode).trim();
 
   if (!shouldAutoGen) {
@@ -257,29 +262,147 @@ export const createProductBarcode = async (data) => {
   }
 };
 
+const resolveGenerationProfile = async ({
+  company_id,
+  barcode_template_id,
+  barcode_type,
+  prefix,
+  code_length,
+  separator,
+  include_check_digit,
+}) => {
+  let tpl = null;
+  if (barcode_template_id) {
+    tpl = await barcodeTemplateRepository.findById(barcode_template_id);
+  }
+  let settings = null;
+  if (!tpl && company_id) {
+    settings = await barcodeSettingRepository.findByCompanyId(company_id);
+  }
+  return {
+    barcodeType: (barcode_type || tpl?.barcode_type || settings?.default_barcode_type || 'INTERNAL').toUpperCase(),
+    prefix: prefix ?? tpl?.prefix ?? settings?.barcode_prefix ?? '890',
+    codeLength: Number(code_length ?? tpl?.code_length ?? settings?.code_length ?? 13),
+    separator: separator ?? tpl?.separator ?? '',
+    includeCheckDigit:
+      include_check_digit !== undefined
+        ? Boolean(include_check_digit)
+        : tpl?.include_check_digit !== undefined
+        ? Boolean(tpl.include_check_digit)
+        : true,
+  };
+};
+
+export const getMissingVariants = async (query = {}) => {
+  const companyId = query.company_id || query.companyId || null;
+  const productId = query.product_id || query.productId || null;
+  const rows = await productBarcodeRepository.findVariantsWithoutBarcodes({
+    companyId,
+    productId,
+    search: query.search || null,
+    limit: query.limit || 100,
+  });
+  return rows.map((r) => ({
+    id: Number(r.id),
+    variant_id: Number(r.id),
+    company_id: Number(r.company_id),
+    product_id: Number(r.product_id),
+    product_name: r.product_name,
+    product_code: r.product_code,
+    variant_name: r.variant_name || r.variant_code || `Variant #${r.id}`,
+    variant_code: r.variant_code,
+    sku: r.sku || r.variant_code || '',
+    color_name: r.color_name || '',
+    size_name: r.size_name || '',
+    default_item_id: r.default_item_id ? Number(r.default_item_id) : null,
+    active_retail_price: r.active_retail_price != null ? Number(r.active_retail_price) : null,
+  }));
+};
+
+export const previewGeneratedBarcode = async (data = {}) => {
+  const profile = await resolveGenerationProfile(data);
+  const barcode = formatGeneratedBarcode({
+    companyId: data.company_id || 1,
+    variantId: data.variant_id || 1001,
+    sku: data.sku || '',
+    barcodeType: profile.barcodeType,
+    prefix: profile.prefix,
+    codeLength: profile.codeLength,
+    separator: profile.separator,
+    includeCheckDigit: profile.includeCheckDigit,
+    attempt: 0,
+  });
+  return {
+    barcode,
+    barcode_type: profile.barcodeType,
+    prefix: profile.prefix,
+    code_length: profile.codeLength,
+  };
+};
+
 /**
- * Automatically generate and persist a fresh backend barcode for a single variant OR all missing variants of a product
+ * Automatically generate and persist a fresh backend barcode for a single variant, explicit list of variants, OR all missing variants
  */
 export const autoGenerateBarcodes = async ({
   company_id = null,
   product_id = null,
   variant_id = null,
+  variant_ids = null,
   variant_item_id = null,
-  barcode_type = 'INTERNAL',
+  barcode_template_id = null,
+  barcode_type = undefined,
+  prefix = undefined,
+  code_length = undefined,
+  separator = undefined,
+  include_check_digit = undefined,
   is_primary = undefined,
   created_by = null,
 } = {}) => {
+  const profile = await resolveGenerationProfile({
+    company_id,
+    barcode_template_id,
+    barcode_type,
+    prefix,
+    code_length,
+    separator,
+    include_check_digit,
+  });
+
   if (variant_id) {
     return createProductBarcode({
       company_id: company_id || undefined,
       product_id: product_id || undefined,
       variant_id,
       variant_item_id: variant_item_id || undefined,
-      barcode_type: barcode_type || 'INTERNAL',
+      barcode_type: profile.barcodeType,
+      prefix: profile.prefix,
+      code_length: profile.codeLength,
+      separator: profile.separator,
+      include_check_digit: profile.includeCheckDigit,
       is_primary: is_primary !== undefined ? Boolean(is_primary) : undefined,
       auto_generate: true,
       created_by,
     });
+  }
+
+  if (Array.isArray(variant_ids) && variant_ids.length > 0) {
+    const generated = [];
+    for (const vId of variant_ids) {
+      const created = await createProductBarcode({
+        company_id: company_id || undefined,
+        variant_id: Number(vId),
+        barcode_type: profile.barcodeType,
+        prefix: profile.prefix,
+        code_length: profile.codeLength,
+        separator: profile.separator,
+        include_check_digit: profile.includeCheckDigit,
+        is_primary: is_primary !== undefined ? Boolean(is_primary) : true,
+        auto_generate: true,
+        created_by,
+      });
+      generated.push(created);
+    }
+    return { generated_count: generated.length, barcodes: generated };
   }
 
   const missingVariants = await productBarcodeRepository.findVariantsWithoutBarcodes({
@@ -298,7 +421,12 @@ export const autoGenerateBarcodes = async ({
       product_id: Number(v.product_id),
       variant_id: Number(v.id),
       variant_item_id: v.default_item_id ? Number(v.default_item_id) : undefined,
-      barcode_type: barcode_type || 'INTERNAL',
+      sku: v.sku || v.variant_code || '',
+      barcode_type: profile.barcodeType,
+      prefix: profile.prefix,
+      code_length: profile.codeLength,
+      separator: profile.separator,
+      include_check_digit: profile.includeCheckDigit,
       is_primary: true,
       auto_generate: true,
       created_by,

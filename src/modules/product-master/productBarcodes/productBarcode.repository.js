@@ -263,7 +263,10 @@ export const findDefaultVariantItemId = async (variantId, client = null) => {
 /**
  * Find variants lacking any barcode (for bulk auto-generation)
  */
-export const findVariantsWithoutBarcodes = async ({ companyId = null, productId = null } = {}, client = null) => {
+export const findVariantsWithoutBarcodes = async (
+  { companyId = null, productId = null, search = null, limit = 100 } = {},
+  client = null
+) => {
   const runner = client || getPool();
   const conditions = [
     'NOT EXISTS (SELECT 1 FROM product_barcodes pb WHERE pb.variant_id = pv.id)',
@@ -279,6 +282,16 @@ export const findVariantsWithoutBarcodes = async ({ companyId = null, productId 
     conditions.push(`pv.product_id = $${idx++}`);
     values.push(productId);
   }
+  if (search && String(search).trim()) {
+    conditions.push(
+      `(p.product_name ILIKE $${idx} OR p.product_code ILIKE $${idx} OR pv.variant_name ILIKE $${idx} OR pv.variant_code ILIKE $${idx} OR def_item.sku ILIKE $${idx})`
+    );
+    values.push(`%${String(search).trim()}%`);
+    idx++;
+  }
+  const safeLimit = Math.min(200, Math.max(1, Number(limit) || 100));
+  values.push(safeLimit);
+
   const query = `
     SELECT
       pv.id,
@@ -286,16 +299,33 @@ export const findVariantsWithoutBarcodes = async ({ companyId = null, productId 
       pv.product_id,
       pv.variant_code,
       pv.variant_name,
+      p.product_name,
+      p.product_code,
+      col.color_name,
+      def_item.item_id AS default_item_id,
+      def_item.sku,
+      s.size_name,
       (
-        SELECT pvi.id
-        FROM product_variant_items pvi
-        WHERE pvi.variant_id = pv.id
-        ORDER BY pvi.is_default DESC, pvi.id ASC
+        SELECT pp.selling_price
+        FROM product_prices pp
+        WHERE pp.variant_id = pv.id AND pp.is_active = TRUE
+        ORDER BY CASE WHEN UPPER(pp.price_type) = 'RETAIL' THEN 0 ELSE 1 END, pp.id DESC
         LIMIT 1
-      ) AS default_item_id
+      ) AS active_retail_price
     FROM product_variants pv
+    JOIN products p ON p.id = pv.product_id
+    LEFT JOIN colors col ON col.id = pv.color_id
+    LEFT JOIN LATERAL (
+      SELECT pvi.id AS item_id, pvi.sku, pvi.size_id
+      FROM product_variant_items pvi
+      WHERE pvi.variant_id = pv.id
+      ORDER BY pvi.is_default DESC, pvi.id ASC
+      LIMIT 1
+    ) def_item ON TRUE
+    LEFT JOIN sizes s ON s.id = def_item.size_id
     WHERE ${conditions.join(' AND ')}
     ORDER BY pv.id ASC
+    LIMIT $${idx}
   `;
   const result = await runner.query(query, values);
   return result.rows;

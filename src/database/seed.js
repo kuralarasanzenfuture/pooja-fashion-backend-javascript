@@ -21,6 +21,7 @@ import { seedSuppliers } from './seeders/supplier.seeder.js';
 import { seedStock } from './seeders/stock.seeder.js';
 import { seedPurchases } from './seeders/purchase.seeder.js';
 import { seedPOS } from './seeders/pos.seeder.js';
+import { seedBarcodeModule } from './seeders/barcode.seeder.js';
 
 const runSeeders = async () => {
   console.log('🌱 [SEEDER] Starting database seeding process...');
@@ -168,6 +169,13 @@ const runSeeders = async () => {
     const posStats = await seedPOS();
     console.log(
       `✅ [SEEDER:POS] ${posStats.totalRegistersSeeded} registers, ${posStats.totalSessionsSeeded} sessions, ${posStats.totalPaymentMethodsSeeded} payment methods, ${posStats.totalSalesSeeded} sales, ${posStats.totalReturnsSeeded} returns, and ${posStats.totalExchangesSeeded} exchanges seeded across ${posStats.totalCompanies} company/companies.`
+    );
+
+    // Step 20: Barcode & Label Templates, Settings & Print History
+    console.log('\n--- 20. Seeding Barcode Templates, Label Templates, Settings & Print History ---');
+    const barcodeStats = await seedBarcodeModule();
+    console.log(
+      `✅ [SEEDER:BARCODE] ${barcodeStats.totalBarcodeTemplatesSeeded} barcode templates, ${barcodeStats.totalLabelTemplatesSeeded} label templates, ${barcodeStats.totalSettingsSeeded} settings, and ${barcodeStats.totalPrintJobsSeeded} print jobs seeded across ${barcodeStats.totalCompanies} company/companies.`
     );
 
     const elapsedMs = Date.now() - startTime;

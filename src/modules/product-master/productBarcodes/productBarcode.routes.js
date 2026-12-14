@@ -3,6 +3,8 @@ import {
   getBarcodes,
   getBarcodeById,
   scanBarcode,
+  getMissingVariants,
+  previewBarcode,
   getBarcodesByVariantId,
   autoGenerateBarcode,
   createBarcode,
@@ -17,6 +19,8 @@ import { setApiContext } from '../../../middlewares/apiLogger.middleware.js';
 import {
   createProductBarcodeSchema,
   autoGenerateBarcodeSchema,
+  previewBarcodeSchema,
+  getMissingVariantsQuerySchema,
   updateProductBarcodeSchema,
   updateStatusSchema,
   barcodeIdParamSchema,
@@ -29,6 +33,17 @@ const router = Router();
 
 // GET /api/product-master/product-barcodes - List barcodes with filters
 router.get('/', validate(getProductBarcodesQuerySchema, 'query'), getBarcodes);
+
+// GET /api/product-master/product-barcodes/missing-variants - List variants without barcodes
+router.get(
+  '/missing-variants',
+  verifyToken,
+  validate(getMissingVariantsQuerySchema, 'query'),
+  getMissingVariants
+);
+
+// POST /api/product-master/product-barcodes/preview - Preview generated barcode format
+router.post('/preview', verifyToken, validate(previewBarcodeSchema, 'body'), previewBarcode);
 
 // GET /api/product-master/product-barcodes/scan/:companyId/:barcode - POS barcode scan
 router.get(

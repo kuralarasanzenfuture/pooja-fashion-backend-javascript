@@ -59,6 +59,38 @@ export const getBarcodesByVariantId = async (req, res, next) => {
 };
 
 /**
+ * GET /api/product-master/product-barcodes/missing-variants
+ * List active variants lacking barcodes
+ */
+export const getMissingVariants = async (req, res, next) => {
+  try {
+    const variants = await productBarcodeService.getMissingVariants({
+      ...req.query,
+      company_id: req.query.company_id || req.query.companyId || req.user?.company_id || req.user?.companyId,
+    });
+    return sendSuccess(res, variants, 'Variants without barcodes retrieved successfully');
+  } catch (error) {
+    return next(error);
+  }
+};
+
+/**
+ * POST /api/product-master/product-barcodes/preview
+ * Generate a preview barcode string without saving
+ */
+export const previewBarcode = async (req, res, next) => {
+  try {
+    const preview = await productBarcodeService.previewGeneratedBarcode({
+      ...req.body,
+      company_id: req.body.company_id || req.user?.company_id || req.user?.companyId,
+    });
+    return sendSuccess(res, preview, 'Preview barcode generated successfully');
+  } catch (error) {
+    return next(error);
+  }
+};
+
+/**
  * POST /api/product-master/product-barcodes/auto-generate
  * Automatically generate a collision-free backend barcode (for a variant or missing variants)
  */
