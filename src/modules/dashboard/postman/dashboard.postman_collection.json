@@ -1,0 +1,108 @@
+{
+  "info": {
+    "_postman_id": "pooja-fashion-dashboard-analytics-v1",
+    "name": "Pooja Fashion - Dashboard Analytics API",
+    "description": "Complete Postman v2.1 collection covering all 7 Dashboard KPI summary and chart endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{auth_token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "0. Authentication & Token Setup",
+      "item": [
+        {
+          "name": "Login (Auto-Save JWT Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const token = pm.response.json()?.data?.tokens?.accessToken;",
+                  "  if (token) pm.collectionVariables.set('auth_token', token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"identifier\": \"superadmin\",\n  \"password\": \"SuperAdmin@123\"\n}" },
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Dashboard Overview & KPIs",
+      "item": [
+        {
+          "name": "1.1 Dashboard Combined Overview (Root)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/dashboard?company_id={{company_id}}&timezone=Asia/Kolkata&days=30", "host": ["{{base_url}}"], "path": ["api", "dashboard"] }
+          }
+        },
+        {
+          "name": "1.2 Dashboard Combined Overview (/overview)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/dashboard/overview?company_id={{company_id}}&timezone=Asia/Kolkata", "host": ["{{base_url}}"], "path": ["api", "dashboard", "overview"] }
+          }
+        },
+        {
+          "name": "1.3 Sales KPI Summary",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/dashboard/summary?company_id={{company_id}}&timezone=Asia/Kolkata", "host": ["{{base_url}}"], "path": ["api", "dashboard", "summary"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Dashboard Charts",
+      "item": [
+        {
+          "name": "2.1 Daily Sales Trend Chart",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/dashboard/charts/daily-sales-trend?company_id={{company_id}}&days=30&timezone=Asia/Kolkata", "host": ["{{base_url}}"], "path": ["api", "dashboard", "charts", "daily-sales-trend"] }
+          }
+        },
+        {
+          "name": "2.2 Monthly Sales Comparison Chart",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/dashboard/charts/monthly-sales-comparison?company_id={{company_id}}&year=2026&timezone=Asia/Kolkata", "host": ["{{base_url}}"], "path": ["api", "dashboard", "charts", "monthly-sales-comparison"] }
+          }
+        },
+        {
+          "name": "2.3 Sales by Payment Method Chart",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/dashboard/charts/sales-by-payment-method?company_id={{company_id}}&timezone=Asia/Kolkata", "host": ["{{base_url}}"], "path": ["api", "dashboard", "charts", "sales-by-payment-method"] }
+          }
+        },
+        {
+          "name": "2.4 Sales by Category Chart",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/dashboard/charts/sales-by-category?company_id={{company_id}}&include_empty=true&limit=20", "host": ["{{base_url}}"], "path": ["api", "dashboard", "charts", "sales-by-category"] }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:5000" },
+    { "key": "auth_token", "value": "" },
+    { "key": "company_id", "value": "1" },
+    { "key": "branch_id", "value": "1" }
+  ]
+}

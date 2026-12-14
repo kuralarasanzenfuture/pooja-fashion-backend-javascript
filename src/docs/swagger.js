@@ -245,6 +245,34 @@ export const swaggerSpec = {
       name: 'Purchase Management - Returns',
       description: 'Supplier purchase returns deducting stock and posting supplier ledger credit',
     },
+    {
+      name: 'POS - Registers & Counters',
+      description: 'Branch POS billing counters and default stock floor location links',
+    },
+    {
+      name: 'POS - Cashier Sessions',
+      description: 'Register shift open/close, tender totals, and cash drawer reconciliation',
+    },
+    {
+      name: 'POS - Payment Methods',
+      description: 'Tender methods (CASH, UPI, CARD, BANK, CREDIT) and reference enforcement',
+    },
+    {
+      name: 'POS Billing - Sales & Split Payments',
+      description: 'Barcode lookup, draft/held bills, invoices, split payments, stock & customer ledger posting',
+    },
+    {
+      name: 'POS Returns - Sales Returns & Refunds',
+      description: 'Partial/full returns, restock disposition, refunds, customer credit & sale status sync',
+    },
+    {
+      name: 'POS Exchanges - Product Exchanges',
+      description: 'Return + replacement workflows handling positive, even, and cheaper price differences',
+    },
+    {
+      name: 'Dashboard Analytics',
+      description: 'Sales KPIs (today/yesterday/week/month/year/growth/returns/ABV/invoices) and analytics charts',
+    },
   ],
   paths: {
     '/health': {
@@ -7710,6 +7738,207 @@ export const swaggerSpec = {
         summary: 'Post purchase return to stock_movements and supplier ledger',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 200: { description: 'Purchase return posted successfully' } },
+      },
+    },
+    '/pos-registers': {
+      get: {
+        tags: ['POS - Registers & Counters'],
+        summary: 'List POS registers with linked stock location and open session info',
+        responses: { 200: { description: 'POS registers retrieved successfully' } },
+      },
+      post: {
+        tags: ['POS - Registers & Counters'],
+        summary: 'Create a POS billing counter/register',
+        responses: { 201: { description: 'POS register created successfully' } },
+      },
+    },
+    '/pos-sessions/open': {
+      post: {
+        tags: ['POS - Cashier Sessions'],
+        summary: 'Open a new POS cashier shift session with opening cash balance',
+        responses: { 201: { description: 'POS session opened successfully' } },
+      },
+    },
+    '/pos-sessions/{id}/summary': {
+      get: {
+        tags: ['POS - Cashier Sessions'],
+        summary: 'Get tender breakdown and expected drawer cash for session reconciliation',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Session summary retrieved successfully' } },
+      },
+    },
+    '/pos-sessions/{id}/close': {
+      post: {
+        tags: ['POS - Cashier Sessions'],
+        summary: 'Close cashier session and calculate cash_difference (actual - expected)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'POS session closed successfully' } },
+      },
+    },
+    '/payment-methods': {
+      get: {
+        tags: ['POS - Payment Methods'],
+        summary: 'List configured tender payment methods',
+        responses: { 200: { description: 'Payment methods retrieved successfully' } },
+      },
+      post: {
+        tags: ['POS - Payment Methods'],
+        summary: 'Create a tender payment method',
+        responses: { 201: { description: 'Payment method created successfully' } },
+      },
+    },
+    '/payment-methods/seed-defaults': {
+      post: {
+        tags: ['POS - Payment Methods'],
+        summary: 'Seed CASH, UPI, CARD, BANK, and CREDIT payment methods',
+        responses: { 201: { description: 'Default payment methods seeded successfully' } },
+      },
+    },
+    '/sales/catalog/lookup': {
+      get: {
+        tags: ['POS Billing - Sales & Split Payments'],
+        summary: 'Scan barcode or search variant with live price, GST split & available stock',
+        responses: { 200: { description: 'Catalog lookup results retrieved successfully' } },
+      },
+    },
+    '/sales': {
+      get: {
+        tags: ['POS Billing - Sales & Split Payments'],
+        summary: 'List POS bills and sales invoices with held/posted/returned filters',
+        responses: { 200: { description: 'Sales retrieved successfully' } },
+      },
+      post: {
+        tags: ['POS Billing - Sales & Split Payments'],
+        summary: 'Create draft, held, or immediately posted sale with split payments & stock deduction',
+        responses: { 201: { description: 'Sale created successfully' } },
+      },
+    },
+    '/sales/held': {
+      get: {
+        tags: ['POS Billing - Sales & Split Payments'],
+        summary: 'List held POS bills pending resume or billing',
+        responses: { 200: { description: 'Held bills retrieved successfully' } },
+      },
+    },
+    '/sales/{id}/hold': {
+      post: {
+        tags: ['POS Billing - Sales & Split Payments'],
+        summary: 'Place a draft POS bill on hold',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Bill placed on hold successfully' } },
+      },
+    },
+    '/sales/{id}/resume': {
+      post: {
+        tags: ['POS Billing - Sales & Split Payments'],
+        summary: 'Resume a held bill back to draft',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Held bill resumed successfully' } },
+      },
+    },
+    '/sales/{id}/post': {
+      post: {
+        tags: ['POS Billing - Sales & Split Payments'],
+        summary: 'Finalize bill: assign invoice number, deduct stock & record customer ledger',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Sale posted successfully' } },
+      },
+    },
+    '/sales/{id}/payments': {
+      post: {
+        tags: ['POS Billing - Sales & Split Payments'],
+        summary: 'Record additional split or balance-collection payments on posted sale',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 201: { description: 'Payments recorded successfully' } },
+      },
+    },
+    '/sales-returns': {
+      get: {
+        tags: ['POS Returns - Sales Returns & Refunds'],
+        summary: 'List sales returns with refund and disposition details',
+        responses: { 200: { description: 'Sales returns retrieved successfully' } },
+      },
+      post: {
+        tags: ['POS Returns - Sales Returns & Refunds'],
+        summary: 'Create draft or posted sales return with stock restock, refund/credit & sale sync',
+        responses: { 201: { description: 'Sales return created successfully' } },
+      },
+    },
+    '/sales-returns/{id}/post': {
+      post: {
+        tags: ['POS Returns - Sales Returns & Refunds'],
+        summary: 'Post draft sales return to inventory, sale status, refunds & customer ledger',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Sales return posted successfully' } },
+      },
+    },
+    '/sales-exchanges': {
+      get: {
+        tags: ['POS Exchanges - Product Exchanges'],
+        summary: 'List product exchanges and price difference settlements',
+        responses: { 200: { description: 'Sales exchanges retrieved successfully' } },
+      },
+      post: {
+        tags: ['POS Exchanges - Product Exchanges'],
+        summary: 'Create and post product exchange settling return, replacement & net difference',
+        responses: { 201: { description: 'Sales exchange created successfully' } },
+      },
+    },
+    '/sales-exchanges/{id}/post': {
+      post: {
+        tags: ['POS Exchanges - Product Exchanges'],
+        summary: 'Finalize draft product exchange and settle stock & difference amount',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Sales exchange posted successfully' } },
+      },
+    },
+    '/dashboard': {
+      get: {
+        tags: ['Dashboard Analytics'],
+        summary: 'Get complete Dashboard KPI cards and all 4 sales charts',
+        responses: { 200: { description: 'Dashboard overview retrieved successfully' } },
+      },
+    },
+    '/dashboard/overview': {
+      get: {
+        tags: ['Dashboard Analytics'],
+        summary: 'Get combined Dashboard overview (KPIs + charts)',
+        responses: { 200: { description: 'Dashboard overview retrieved successfully' } },
+      },
+    },
+    '/dashboard/summary': {
+      get: {
+        tags: ['Dashboard Analytics'],
+        summary: 'Get Today, Yesterday, Week, Month, Year sales, growth %, returns, ABV & invoice counts',
+        responses: { 200: { description: 'Dashboard sales KPIs retrieved successfully' } },
+      },
+    },
+    '/dashboard/charts/daily-sales-trend': {
+      get: {
+        tags: ['Dashboard Analytics'],
+        summary: 'Daily sales trend chart series (gross sales, returns, net sales, invoice count)',
+        responses: { 200: { description: 'Daily sales trend retrieved successfully' } },
+      },
+    },
+    '/dashboard/charts/monthly-sales-comparison': {
+      get: {
+        tags: ['Dashboard Analytics'],
+        summary: '12-month current vs previous year comparison chart',
+        responses: { 200: { description: 'Monthly sales comparison retrieved successfully' } },
+      },
+    },
+    '/dashboard/charts/sales-by-payment-method': {
+      get: {
+        tags: ['Dashboard Analytics'],
+        summary: 'Payment method sales distribution chart',
+        responses: { 200: { description: 'Sales by payment method retrieved successfully' } },
+      },
+    },
+    '/dashboard/charts/sales-by-category': {
+      get: {
+        tags: ['Dashboard Analytics'],
+        summary: 'Category-wise apparel/footwear sales chart',
+        responses: { 200: { description: 'Sales by category retrieved successfully' } },
       },
     },
   },

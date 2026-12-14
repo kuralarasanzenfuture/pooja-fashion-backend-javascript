@@ -5,9 +5,12 @@ import purchaseInvoiceRoutes from './purchaseInvoices/purchaseInvoice.routes.js'
 import purchasePaymentRoutes from './purchasePayments/purchasePayment.routes.js';
 import purchasePaymentAllocationRoutes from './purchasePaymentAllocations/purchasePaymentAllocation.routes.js';
 import purchaseReturnRoutes from './purchaseReturns/purchaseReturn.routes.js';
+import purchaseDashboardRoutes from './purchaseDashboard/purchaseDashboard.routes.js';
 
 const router = Router();
 
+router.use('/purchase-dashboard', purchaseDashboardRoutes);
+router.use('/purchase_dashboard', purchaseDashboardRoutes);
 router.use('/purchase-orders', purchaseOrderRoutes);
 router.use('/purchase_orders', purchaseOrderRoutes);
 router.use('/goods-receipts', goodsReceiptRoutes);
@@ -22,6 +25,7 @@ router.use('/purchase-returns', purchaseReturnRoutes);
 router.use('/purchase_returns', purchaseReturnRoutes);
 
 export {
+  purchaseDashboardRoutes,
   purchaseOrderRoutes,
   goodsReceiptRoutes,
   purchaseInvoiceRoutes,

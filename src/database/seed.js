@@ -20,6 +20,7 @@ import { seedCustomers } from './seeders/customer.seeder.js';
 import { seedSuppliers } from './seeders/supplier.seeder.js';
 import { seedStock } from './seeders/stock.seeder.js';
 import { seedPurchases } from './seeders/purchase.seeder.js';
+import { seedPOS } from './seeders/pos.seeder.js';
 
 const runSeeders = async () => {
   console.log('🌱 [SEEDER] Starting database seeding process...');
@@ -160,6 +161,13 @@ const runSeeders = async () => {
     const purchaseStats = await seedPurchases();
     console.log(
       `✅ [SEEDER:PURCHASE] ${purchaseStats.totalOrdersSeeded} POs, ${purchaseStats.totalReceiptsSeeded} GRNs, ${purchaseStats.totalInvoicesSeeded} invoices, ${purchaseStats.totalPaymentsSeeded} payments, and ${purchaseStats.totalReturnsSeeded} returns seeded across ${purchaseStats.totalCompanies} company/companies.`
+    );
+
+    // Step 19: POS, Billing, Sales Returns & Exchanges
+    console.log('\n--- 19. Seeding POS, Billing, Returns & Exchanges Data for All Companies ---');
+    const posStats = await seedPOS();
+    console.log(
+      `✅ [SEEDER:POS] ${posStats.totalRegistersSeeded} registers, ${posStats.totalSessionsSeeded} sessions, ${posStats.totalPaymentMethodsSeeded} payment methods, ${posStats.totalSalesSeeded} sales, ${posStats.totalReturnsSeeded} returns, and ${posStats.totalExchangesSeeded} exchanges seeded across ${posStats.totalCompanies} company/companies.`
     );
 
     const elapsedMs = Date.now() - startTime;

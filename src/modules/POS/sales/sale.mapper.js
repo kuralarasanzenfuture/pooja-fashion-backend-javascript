@@ -1,0 +1,112 @@
+import { toIsoString, toNumber } from '../shared/pos.utils.js';
+
+export const toSaleItemDTO = (row) => {
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    company_id: String(row.company_id),
+    sale_id: String(row.sale_id),
+    product_id: String(row.product_id),
+    variant_id: String(row.variant_id),
+    unit_id: String(row.unit_id),
+    unit_code: row.unit_code || null,
+    unit_name: row.unit_name || null,
+    sku_snapshot: row.sku_snapshot || null,
+    barcode_snapshot: row.barcode_snapshot || null,
+    product_name_snapshot: row.product_name_snapshot,
+    variant_name_snapshot: row.variant_name_snapshot || null,
+    quantity: toNumber(row.quantity, 0),
+    returned_quantity: row.returned_quantity !== undefined ? toNumber(row.returned_quantity, 0) : undefined,
+    unit_price: toNumber(row.unit_price, 0),
+    unit_cost: toNumber(row.unit_cost, 0),
+    gross_amount: toNumber(row.gross_amount, 0),
+    discount_amount: toNumber(row.discount_amount, 0),
+    taxable_amount: toNumber(row.taxable_amount, 0),
+    cgst_rate: toNumber(row.cgst_rate, 0),
+    cgst_amount: toNumber(row.cgst_amount, 0),
+    sgst_rate: toNumber(row.sgst_rate, 0),
+    sgst_amount: toNumber(row.sgst_amount, 0),
+    igst_rate: toNumber(row.igst_rate, 0),
+    igst_amount: toNumber(row.igst_amount, 0),
+    line_total: toNumber(row.line_total, 0),
+    created_at: toIsoString(row.created_at),
+  };
+};
+
+export const toSalePaymentDTO = (row) => {
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    company_id: String(row.company_id),
+    branch_id: String(row.branch_id),
+    sale_id: String(row.sale_id),
+    pos_session_id: row.pos_session_id ? String(row.pos_session_id) : null,
+    payment_method_id: String(row.payment_method_id),
+    method_code: row.method_code || null,
+    method_name: row.method_name || null,
+    method_type: row.method_type || null,
+    payment_number: row.payment_number,
+    payment_date: toIsoString(row.payment_date),
+    amount: toNumber(row.amount, 0),
+    reference_number: row.reference_number || null,
+    status: row.status,
+    notes: row.notes || null,
+    created_by: row.created_by !== null && row.created_by !== undefined ? String(row.created_by) : null,
+    created_at: toIsoString(row.created_at),
+  };
+};
+
+export const toSaleDTO = (row) => {
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    company_id: String(row.company_id),
+    branch_id: String(row.branch_id),
+    branch_code: row.branch_code || null,
+    branch_name: row.branch_name || null,
+    pos_register_id: row.pos_register_id ? String(row.pos_register_id) : null,
+    register_code: row.register_code || null,
+    register_name: row.register_name || null,
+    pos_session_id: row.pos_session_id ? String(row.pos_session_id) : null,
+    session_number: row.session_number || null,
+    stock_location_id: String(row.stock_location_id),
+    location_code: row.location_code || null,
+    location_name: row.location_name || null,
+    customer_id: row.customer_id ? String(row.customer_id) : null,
+    customer_code: row.customer_code || null,
+    sale_number: row.sale_number,
+    invoice_number: row.invoice_number || null,
+    sale_type: row.sale_type,
+    sale_date: toIsoString(row.sale_date),
+    status: row.status,
+    customer_name_snapshot: row.customer_name_snapshot || 'Walk-in Customer',
+    customer_phone_snapshot: row.customer_phone_snapshot || null,
+    item_count: Number(row.item_count || 0),
+    total_quantity: toNumber(row.total_quantity, 0),
+    subtotal: toNumber(row.subtotal, 0),
+    item_discount_amount: toNumber(row.item_discount_amount, 0),
+    bill_discount_amount: toNumber(row.bill_discount_amount, 0),
+    taxable_amount: toNumber(row.taxable_amount, 0),
+    cgst_amount: toNumber(row.cgst_amount, 0),
+    sgst_amount: toNumber(row.sgst_amount, 0),
+    igst_amount: toNumber(row.igst_amount, 0),
+    cess_amount: toNumber(row.cess_amount, 0),
+    round_off: toNumber(row.round_off, 0),
+    grand_total: toNumber(row.grand_total, 0),
+    paid_amount: toNumber(row.paid_amount, 0),
+    due_amount: toNumber(row.due_amount, 0),
+    notes: row.notes || null,
+    created_by: row.created_by !== null && row.created_by !== undefined ? String(row.created_by) : null,
+    posted_by: row.posted_by !== null && row.posted_by !== undefined ? String(row.posted_by) : null,
+    posted_at: toIsoString(row.posted_at),
+    cancelled_by: row.cancelled_by !== null && row.cancelled_by !== undefined ? String(row.cancelled_by) : null,
+    cancelled_at: toIsoString(row.cancelled_at),
+    cancellation_reason: row.cancellation_reason || null,
+    created_at: toIsoString(row.created_at),
+    updated_at: toIsoString(row.updated_at),
+    ...(Array.isArray(row.items) ? { items: row.items.map(toSaleItemDTO) } : {}),
+    ...(Array.isArray(row.payments) ? { payments: row.payments.map(toSalePaymentDTO) } : {}),
+  };
+};
+
+export const toSalesDTO = (rows = []) => rows.map(toSaleDTO).filter(Boolean);

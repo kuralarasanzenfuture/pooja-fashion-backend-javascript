@@ -60,6 +60,7 @@ import stockManagementRoutes, {
   stockReservationRoutes,
 } from '../modules/Stock Management/stockManagement.routes.js';
 import purchaseManagementRoutes, {
+  purchaseDashboardRoutes,
   purchaseOrderRoutes,
   goodsReceiptRoutes,
   purchaseInvoiceRoutes,
@@ -67,6 +68,15 @@ import purchaseManagementRoutes, {
   purchasePaymentAllocationRoutes,
   purchaseReturnRoutes,
 } from '../modules/Purchase Management/purchaseManagement.routes.js';
+import posRoutes, {
+  posRegisterRoutes,
+  posSessionRoutes,
+  paymentMethodRoutes,
+  saleRoutes,
+  salesReturnRoutes,
+  salesExchangeRoutes,
+} from '../modules/POS/pos.routes.js';
+import dashboardRoutes from '../modules/dashboard/dashboard.routes.js';
 import authRoutes from '../modules/auth/auth.routes.js';
 
 const router = Router();
@@ -136,6 +146,7 @@ router.use('/stock-adjustments', stockAdjustmentRoutes);
 router.use('/stock-counts', stockCountRoutes);
 router.use('/stock-reservations', stockReservationRoutes);
 router.use('/stock-management', stockManagementRoutes);
+router.use('/purchase-dashboard', purchaseDashboardRoutes);
 router.use('/purchase-orders', purchaseOrderRoutes);
 router.use('/goods-receipts', goodsReceiptRoutes);
 router.use('/purchase-invoices', purchaseInvoiceRoutes);
@@ -143,6 +154,15 @@ router.use('/purchase-payments', purchasePaymentRoutes);
 router.use('/purchase-payment-allocations', purchasePaymentAllocationRoutes);
 router.use('/purchase-returns', purchaseReturnRoutes);
 router.use('/purchase-management', purchaseManagementRoutes);
+router.use('/pos-registers', posRegisterRoutes);
+router.use('/pos-sessions', posSessionRoutes);
+router.use('/pos-register-sessions', posSessionRoutes);
+router.use('/payment-methods', paymentMethodRoutes);
+router.use('/sales', saleRoutes);
+router.use('/sales-returns', salesReturnRoutes);
+router.use('/sales-exchanges', salesExchangeRoutes);
+router.use('/pos', posRoutes);
+router.use('/dashboard', dashboardRoutes);
 
 // v1 API aliases
 router.use('/v1/products', productRoutes);
@@ -178,6 +198,7 @@ router.use('/v1/stock-adjustments', stockAdjustmentRoutes);
 router.use('/v1/stock-counts', stockCountRoutes);
 router.use('/v1/stock-reservations', stockReservationRoutes);
 router.use('/v1/stock-management', stockManagementRoutes);
+router.use('/v1/purchase-dashboard', purchaseDashboardRoutes);
 router.use('/v1/purchase-orders', purchaseOrderRoutes);
 router.use('/v1/goods-receipts', goodsReceiptRoutes);
 router.use('/v1/purchase-invoices', purchaseInvoiceRoutes);
@@ -185,5 +206,14 @@ router.use('/v1/purchase-payments', purchasePaymentRoutes);
 router.use('/v1/purchase-payment-allocations', purchasePaymentAllocationRoutes);
 router.use('/v1/purchase-returns', purchaseReturnRoutes);
 router.use('/v1/purchase-management', purchaseManagementRoutes);
+router.use('/v1/pos-registers', posRegisterRoutes);
+router.use('/v1/pos-sessions', posSessionRoutes);
+router.use('/v1/pos-register-sessions', posSessionRoutes);
+router.use('/v1/payment-methods', paymentMethodRoutes);
+router.use('/v1/sales', saleRoutes);
+router.use('/v1/sales-returns', salesReturnRoutes);
+router.use('/v1/sales-exchanges', salesExchangeRoutes);
+router.use('/v1/pos', posRoutes);
+router.use('/v1/dashboard', dashboardRoutes);
 
 export default router;
