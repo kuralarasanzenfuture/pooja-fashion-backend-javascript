@@ -491,6 +491,7 @@ export const getProductsQuerySchema = z.object({
   track_stock: z.preprocess(optionalBooleanPreprocess, z.boolean().optional()).optional(),
   allow_negative_stock: z.preprocess(optionalBooleanPreprocess, z.boolean().optional()).optional(),
   is_active: z.preprocess(optionalBooleanPreprocess, z.boolean().optional()).optional(),
+  stock_status: z.enum(['in_stock', 'low_stock', 'out_of_stock']).optional(),
   search: z.string().trim().optional(),
   sortBy: z.enum(PRODUCT_SORT_FIELDS).default('product_name'),
   sortOrder: z.enum(['asc', 'desc', 'ASC', 'DESC']).default('asc'),

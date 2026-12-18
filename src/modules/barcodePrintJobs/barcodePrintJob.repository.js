@@ -142,9 +142,13 @@ export const create = async (jobData, items = [], client = null) => {
       company_id, branch_id, job_number, label_template_id, preset_id, template_name,
       print_target, paper_size_label, total_products, total_labels, total_sheets,
       reprint_count, price_group, business_name_snapshot, config_snapshot,
-      status, notes, printed_by, printed_by_name, printed_at
+      status, notes, printed_by, printed_by_name, printed_at,
+      external_job_id, printer_id, printer_name, printer_connection_type, command_language,
+      print_channel, label_width_mm, label_height_mm,
+      submitted_labels, completed_labels, failed_labels, started_at, completed_at, error_message, spooler_meta
     ) VALUES (
-      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,COALESCE($20, NOW())
+      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,COALESCE($20, NOW()),
+      $21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35
     ) RETURNING id`,
     [
       jobData.company_id,
@@ -167,6 +171,21 @@ export const create = async (jobData, items = [], client = null) => {
       jobData.printed_by || null,
       jobData.printed_by_name || null,
       jobData.printed_at || null,
+      jobData.external_job_id || null,
+      jobData.printer_id || null,
+      jobData.printer_name || null,
+      jobData.printer_connection_type || null,
+      jobData.command_language || null,
+      jobData.print_channel || 'browser',
+      jobData.label_width_mm ?? null,
+      jobData.label_height_mm ?? null,
+      Number(jobData.submitted_labels ?? 0),
+      jobData.completed_labels !== undefined ? jobData.completed_labels : null,
+      Number(jobData.failed_labels ?? 0),
+      jobData.started_at || new Date(),
+      jobData.completed_at || null,
+      jobData.error_message || null,
+      JSON.stringify(jobData.spooler_meta || {}),
     ]
   );
 
@@ -215,13 +234,42 @@ export const incrementReprintCount = async (id, client = null) => {
   );
 };
 
-export const updateStatus = async (id, status) => {
+export const updateStatus = async (id, statusOrPayload) => {
   const pool = getPool();
-  const res = await pool.query(
-    `UPDATE barcode_print_jobs SET status = $1 WHERE id = $2 RETURNING id`,
-    [status, id]
+  const payload =
+    typeof statusOrPayload === 'string' ? { status: statusOrPayload } : statusOrPayload || {};
+
+  const existingRes = await pool.query(`SELECT * FROM barcode_print_jobs WHERE id = $1`, [id]);
+  if (existingRes.rowCount === 0) return null;
+  const ex = existingRes.rows[0];
+
+  await pool.query(
+    `UPDATE barcode_print_jobs
+     SET status = $1,
+         submitted_labels = $2,
+         completed_labels = $3,
+         failed_labels = $4,
+         completed_at = $5,
+         error_message = $6,
+         spooler_meta = $7
+     WHERE id = $8`,
+    [
+      payload.status || ex.status,
+      payload.submitted_labels !== undefined
+        ? Number(payload.submitted_labels)
+        : ex.submitted_labels,
+      payload.completed_labels !== undefined
+        ? payload.completed_labels
+        : ex.completed_labels,
+      payload.failed_labels !== undefined ? Number(payload.failed_labels) : ex.failed_labels,
+      payload.completed_at !== undefined ? payload.completed_at : ex.completed_at,
+      payload.error_message !== undefined ? payload.error_message : ex.error_message,
+      payload.spooler_meta !== undefined
+        ? JSON.stringify(payload.spooler_meta)
+        : JSON.stringify(ex.spooler_meta || {}),
+      id,
+    ]
   );
-  if (res.rowCount === 0) return null;
   return findById(id);
 };
 

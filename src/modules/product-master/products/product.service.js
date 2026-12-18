@@ -420,6 +420,7 @@ export const getProducts = async (query) => {
   const trackStock = query.track_stock !== undefined ? query.track_stock : null;
   const allowNegativeStock = query.allow_negative_stock !== undefined ? query.allow_negative_stock : null;
   const isActive = query.is_active !== undefined ? query.is_active : null;
+  const stockStatus = query.stock_status || null;
 
   const { rows, total } = await productRepository.findAll({
     limit,
@@ -435,6 +436,7 @@ export const getProducts = async (query) => {
     trackStock,
     allowNegativeStock,
     isActive,
+    stockStatus,
     sortBy: sortBy || 'product_name',
     sortOrder: sortOrder || 'ASC',
   });

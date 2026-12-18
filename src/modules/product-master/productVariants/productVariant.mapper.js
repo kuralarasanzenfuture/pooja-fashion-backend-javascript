@@ -110,6 +110,14 @@ export const toProductVariantDTO = (row) => {
     primary_tax_name: row.primary_tax_name || null,
     primary_tax_rate: parseNum(row.primary_tax_rate),
 
+    // Live inventory stock telemetry aggregated from stock_balances
+    stock_on_hand: row.stock_on_hand !== undefined ? Number(row.stock_on_hand) : 0,
+    stock_reserved: row.stock_reserved !== undefined ? Number(row.stock_reserved) : 0,
+    stock_available: row.stock_available !== undefined ? Number(row.stock_available) : 0,
+    sellable_stock: row.sellable_stock !== undefined ? Number(row.sellable_stock) : 0,
+    damaged_stock: row.damaged_stock !== undefined ? Number(row.damaged_stock) : 0,
+    stock_locations_count: row.stock_locations_count !== undefined ? Number(row.stock_locations_count) : 0,
+
     created_by: row.created_by ? Number(row.created_by) : null,
     updated_by: row.updated_by ? Number(row.updated_by) : null,
     created_at: row.created_at ? new Date(row.created_at).toISOString() : null,

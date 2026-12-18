@@ -14,11 +14,13 @@ export const findByCompanyId = async (companyId, client = null) => {
        bt.template_name AS default_barcode_template_name,
        bt.template_code AS default_barcode_template_code,
        lt.template_name AS default_label_template_name,
-       lt.template_code AS default_label_template_code
+       lt.template_code AS default_label_template_code,
+       bp.printer_name AS default_printer_name
      FROM barcode_settings bs
      JOIN companies c ON c.id = bs.company_id
      LEFT JOIN barcode_templates bt ON bt.id = bs.default_barcode_template_id
      LEFT JOIN label_templates lt ON lt.id = bs.default_label_template_id
+     LEFT JOIN barcode_printers bp ON bp.id = bs.default_printer_id
      WHERE bs.company_id = $1`,
     [companyId]
   );
@@ -44,9 +46,10 @@ export const upsert = async (companyId, data = {}, actorId = null, client = null
       default_price_group, custom_business_name, default_qty_per_variant,
       pos_scan_sound_enabled, pos_auto_focus_scanner, pos_scan_enter_submit,
       show_price_on_label, show_variation_on_label, show_sku_on_label,
-      show_qr_on_label, updated_by
+      show_qr_on_label, default_printer_id, local_print_service_url,
+      prefer_direct_print, print_density, default_command_language, updated_by
     ) VALUES (
-      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24
+      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29
     )
     ON CONFLICT (company_id) DO UPDATE SET
       enable_barcode_module = EXCLUDED.enable_barcode_module,
@@ -71,6 +74,11 @@ export const upsert = async (companyId, data = {}, actorId = null, client = null
       show_variation_on_label = EXCLUDED.show_variation_on_label,
       show_sku_on_label = EXCLUDED.show_sku_on_label,
       show_qr_on_label = EXCLUDED.show_qr_on_label,
+      default_printer_id = EXCLUDED.default_printer_id,
+      local_print_service_url = EXCLUDED.local_print_service_url,
+      prefer_direct_print = EXCLUDED.prefer_direct_print,
+      print_density = EXCLUDED.print_density,
+      default_command_language = EXCLUDED.default_command_language,
       updated_by = EXCLUDED.updated_by,
       updated_at = NOW()`,
     [
@@ -97,6 +105,11 @@ export const upsert = async (companyId, data = {}, actorId = null, client = null
       Boolean(merged.show_variation_on_label),
       Boolean(merged.show_sku_on_label),
       Boolean(merged.show_qr_on_label),
+      merged.default_printer_id ? Number(merged.default_printer_id) : null,
+      merged.local_print_service_url || 'http://127.0.0.1:17890',
+      merged.prefer_direct_print !== false,
+      Number(merged.print_density || 8),
+      merged.default_command_language || 'AUTO',
       actorId || null,
     ]
   );

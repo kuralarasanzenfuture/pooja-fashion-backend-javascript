@@ -136,6 +136,8 @@ export const PRODUCT_VARIANT_SORT_FIELDS = [
   'weight',
   'selling_price',
   'mrp',
+  'stock_available',
+  'stock_on_hand',
   'is_default',
   'is_active',
   'created_at',

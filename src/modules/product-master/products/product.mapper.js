@@ -82,6 +82,12 @@ export const toProductDTO = (row) => {
   if (row.representative_price !== undefined) {
     dto.representative_price = row.representative_price !== null ? Number(row.representative_price) : null;
   }
+  dto.stock_on_hand = row.stock_on_hand !== undefined ? Number(row.stock_on_hand) : 0;
+  dto.stock_reserved = row.stock_reserved !== undefined ? Number(row.stock_reserved) : 0;
+  dto.stock_available = row.stock_available !== undefined ? Number(row.stock_available) : 0;
+  dto.sellable_stock = row.sellable_stock !== undefined ? Number(row.sellable_stock) : 0;
+  dto.damaged_stock = row.damaged_stock !== undefined ? Number(row.damaged_stock) : 0;
+  dto.stock_locations_count = row.stock_locations_count !== undefined ? Number(row.stock_locations_count) : 0;
 
   return dto;
 };
@@ -189,6 +195,30 @@ export const toFullProductDTO = (productRow, related = {}) => {
         weight: v.weight !== null && v.weight !== undefined ? Number(v.weight) : null,
         track_stock: v.track_stock !== undefined ? Boolean(v.track_stock) : (defaultItem ? Boolean(defaultItem.track_stock) : true),
         allow_negative_stock: v.allow_negative_stock !== undefined ? Boolean(v.allow_negative_stock) : (defaultItem ? Boolean(defaultItem.allow_negative_stock) : false),
+        stock_on_hand: v.stock_on_hand !== undefined ? Number(v.stock_on_hand) : 0,
+        stock_reserved: v.stock_reserved !== undefined ? Number(v.stock_reserved) : 0,
+        stock_available: v.stock_available !== undefined ? Number(v.stock_available) : 0,
+        sellable_stock: v.sellable_stock !== undefined ? Number(v.sellable_stock) : 0,
+        damaged_stock: v.damaged_stock !== undefined ? Number(v.damaged_stock) : 0,
+        stock_locations_count: v.stock_locations_count !== undefined ? Number(v.stock_locations_count) : 0,
+        stock_balances: (related.stockBalances || [])
+          .filter((sb) => Number(sb.variant_id) === Number(v.id))
+          .map((sb) => ({
+            id: Number(sb.id),
+            stock_location_id: Number(sb.stock_location_id),
+            location_code: sb.location_code || null,
+            location_name: sb.location_name || null,
+            location_type: sb.location_type || null,
+            is_default_location: Boolean(sb.is_default_location),
+            branch_id: sb.branch_id ? Number(sb.branch_id) : null,
+            branch_code: sb.branch_code || null,
+            branch_name: sb.branch_name || null,
+            quantity_on_hand: Number(sb.quantity_on_hand || 0),
+            quantity_reserved: Number(sb.quantity_reserved || 0),
+            available_quantity: Number(sb.available_quantity || 0),
+            average_cost: Number(sb.average_cost || 0),
+            updated_at: sb.updated_at ? new Date(sb.updated_at).toISOString() : null,
+          })),
 
         barcodes: (related.barcodes || []).filter((b) => Number(b.variant_id) === Number(v.id)),
         prices: (related.prices || []).filter((p) => Number(p.variant_id) === Number(v.id)),
@@ -240,6 +270,23 @@ export const toFullProductDTO = (productRow, related = {}) => {
       effective_to: p.effective_to ? new Date(p.effective_to).toISOString() : null,
       is_active: Boolean(p.is_active),
       created_at: p.created_at ? new Date(p.created_at).toISOString() : null,
+    })),
+    stock_balances: (related.stockBalances || []).map((sb) => ({
+      id: Number(sb.id),
+      stock_location_id: Number(sb.stock_location_id),
+      variant_id: sb.variant_id ? Number(sb.variant_id) : null,
+      location_code: sb.location_code || null,
+      location_name: sb.location_name || null,
+      location_type: sb.location_type || null,
+      is_default_location: Boolean(sb.is_default_location),
+      branch_id: sb.branch_id ? Number(sb.branch_id) : null,
+      branch_code: sb.branch_code || null,
+      branch_name: sb.branch_name || null,
+      quantity_on_hand: Number(sb.quantity_on_hand || 0),
+      quantity_reserved: Number(sb.quantity_reserved || 0),
+      available_quantity: Number(sb.available_quantity || 0),
+      average_cost: Number(sb.average_cost || 0),
+      updated_at: sb.updated_at ? new Date(sb.updated_at).toISOString() : null,
     })),
     taxes: (related.taxes || []).map((t) => ({
       id: Number(t.id),

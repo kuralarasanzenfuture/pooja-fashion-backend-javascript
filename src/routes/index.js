@@ -29,6 +29,7 @@ import barcodeTemplateRoutes from '../modules/barcodeTemplates/barcodeTemplate.r
 import labelTemplateRoutes from '../modules/labelTemplates/labelTemplate.routes.js';
 import barcodePrintJobRoutes from '../modules/barcodePrintJobs/barcodePrintJob.routes.js';
 import barcodeSettingRoutes from '../modules/barcodeSettings/barcodeSetting.routes.js';
+import barcodePrinterRoutes from '../modules/barcodePrinters/barcodePrinter.routes.js';
 import productImageRoutes from '../modules/product-master/productImages/productImage.routes.js';
 import productPriceRoutes from '../modules/product-master/productPrices/productPrice.routes.js';
 import taxRoutes from '../modules/product-master/taxes/tax.routes.js';
@@ -126,6 +127,8 @@ router.use('/barcode-print-jobs', barcodePrintJobRoutes);
 router.use('/barcode_print_jobs', barcodePrintJobRoutes);
 router.use('/barcode-settings', barcodeSettingRoutes);
 router.use('/barcode_settings', barcodeSettingRoutes);
+router.use('/barcode-printers', barcodePrinterRoutes);
+router.use('/barcode_printers', barcodePrinterRoutes);
 router.use('/product-images', productImageRoutes);
 router.use('/product-prices', productPriceRoutes);
 router.use('/taxes', taxRoutes);
@@ -232,5 +235,6 @@ router.use('/v1/barcode-templates', barcodeTemplateRoutes);
 router.use('/v1/label-templates', labelTemplateRoutes);
 router.use('/v1/barcode-print-jobs', barcodePrintJobRoutes);
 router.use('/v1/barcode-settings', barcodeSettingRoutes);
+router.use('/v1/barcode-printers', barcodePrinterRoutes);
 
 export default router;

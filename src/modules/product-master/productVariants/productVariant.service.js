@@ -165,6 +165,7 @@ export const getProductVariants = async (query) => {
   const isActive = query.is_active !== undefined ? query.is_active : null;
   const hasBarcode = query.has_barcode !== undefined ? query.has_barcode : null;
   const hasPrice = query.has_price !== undefined ? query.has_price : null;
+  const stockStatus = query.stock_status || null;
 
   const { rows, total } = await productVariantRepository.findAll({
     limit,
@@ -183,6 +184,7 @@ export const getProductVariants = async (query) => {
     isActive,
     hasBarcode,
     hasPrice,
+    stockStatus,
     sortBy: sortBy || 'id',
     sortOrder: sortOrder || 'DESC',
   });
@@ -221,6 +223,22 @@ export const getFullVariantById = async (id) => {
     price_history: toProductPriceHistoriesDTO(result.priceHistory),
     images: toProductImageListDTO(result.images),
     taxes: toProductTaxesDTO(result.taxes),
+    stock_balances: (result.stockBalances || []).map((sb) => ({
+      id: Number(sb.id),
+      stock_location_id: Number(sb.stock_location_id),
+      location_code: sb.location_code || null,
+      location_name: sb.location_name || null,
+      location_type: sb.location_type || null,
+      is_default_location: Boolean(sb.is_default_location),
+      branch_id: sb.branch_id ? Number(sb.branch_id) : null,
+      branch_code: sb.branch_code || null,
+      branch_name: sb.branch_name || null,
+      quantity_on_hand: Number(sb.quantity_on_hand || 0),
+      quantity_reserved: Number(sb.quantity_reserved || 0),
+      available_quantity: Number(sb.available_quantity || 0),
+      average_cost: Number(sb.average_cost || 0),
+      updated_at: sb.updated_at ? new Date(sb.updated_at).toISOString() : null,
+    })),
   };
 };
 

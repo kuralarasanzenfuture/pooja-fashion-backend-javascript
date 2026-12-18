@@ -21,4 +21,9 @@ export const DEFAULT_BARCODE_SETTINGS = {
   show_variation_on_label: true,
   show_sku_on_label: false,
   show_qr_on_label: false,
+  default_printer_id: null,
+  local_print_service_url: 'http://127.0.0.1:17890',
+  prefer_direct_print: true,
+  print_density: 8,
+  default_command_language: 'AUTO',
 };

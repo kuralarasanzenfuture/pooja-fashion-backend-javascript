@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { BARCODE_TYPES } from '../product-master/productBarcodes/productBarcode.types.js';
 
+const optNullNum = (numSchema) =>
+  z.preprocess(
+    (v) => (v === undefined ? undefined : v === null || v === '' ? null : Number(v)),
+    numSchema.nullable().optional()
+  );
+
 export const getBarcodeSettingsQuerySchema = z.object({
   company_id: z.coerce.number().int().positive().optional(),
   companyId: z.coerce.number().int().positive().optional(),
@@ -20,8 +26,8 @@ export const upsertBarcodeSettingsSchema = z.object({
     .optional(),
   barcode_prefix: z.string().trim().max(20).optional(),
   code_length: z.coerce.number().int().min(6).max(64).optional(),
-  default_barcode_template_id: z.coerce.number().int().positive().optional().nullable(),
-  default_label_template_id: z.coerce.number().int().positive().optional().nullable(),
+  default_barcode_template_id: optNullNum(z.number().int().positive()),
+  default_label_template_id: optNullNum(z.number().int().positive()),
   default_preset_id: z.string().trim().max(60).optional(),
   default_print_target: z.enum(['sheet', 'roll']).optional(),
   printer_dpi: z.coerce
@@ -39,6 +45,13 @@ export const upsertBarcodeSettingsSchema = z.object({
   show_variation_on_label: z.boolean().optional(),
   show_sku_on_label: z.boolean().optional(),
   show_qr_on_label: z.boolean().optional(),
+  default_printer_id: optNullNum(z.number().int().positive()),
+  local_print_service_url: z.string().trim().max(255).optional(),
+  prefer_direct_print: z.boolean().optional(),
+  print_density: z.coerce.number().int().min(1).max(15).optional(),
+  default_command_language: z
+    .enum(['AUTO', 'TSPL', 'ZPL', 'ESCPOS', 'GDI_A4', 'RAW'])
+    .optional(),
 });
 
 export const resetBarcodeSettingsSchema = z.object({

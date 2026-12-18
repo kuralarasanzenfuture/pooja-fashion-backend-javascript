@@ -1,5 +1,17 @@
-export const PRINT_JOB_STATUSES = ['completed', 'queued', 'reprinted', 'cancelled'];
+export const PRINT_JOB_STATUSES = [
+  'created',
+  'validating',
+  'queued',
+  'submitted',
+  'printing',
+  'completed',
+  'partially_completed',
+  'failed',
+  'cancelled',
+  'reprinted',
+];
 export const PRINT_TARGETS = ['sheet', 'roll'];
+export const PRINT_CHANNELS = ['direct', 'browser', 'pdf'];
 export const PRINT_JOB_SORT_FIELDS = [
   'id',
   'job_number',

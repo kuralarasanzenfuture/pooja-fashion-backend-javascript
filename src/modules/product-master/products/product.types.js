@@ -123,6 +123,8 @@ export const PRODUCT_SORT_FIELDS = [
   'brand_id',
   'product_type_id',
   'default_unit_id',
+  'stock_available',
+  'stock_on_hand',
   'is_active',
   'created_at',
 ];

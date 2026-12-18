@@ -8,6 +8,21 @@ const getPool = () => {
   return pool;
 };
 
+const PRODUCT_STOCK_LATERAL = `
+  LEFT JOIN LATERAL (
+    SELECT
+      COALESCE(SUM(sb.quantity_on_hand), 0)::numeric(14,3) AS stock_on_hand,
+      COALESCE(SUM(sb.quantity_reserved), 0)::numeric(14,3) AS stock_reserved,
+      COALESCE(SUM(sb.available_quantity), 0)::numeric(14,3) AS stock_available,
+      COALESCE(SUM(CASE WHEN sl.location_type NOT IN ('damaged', 'quarantine', 'lost') THEN sb.available_quantity ELSE 0 END), 0)::numeric(14,3) AS sellable_stock,
+      COALESCE(SUM(CASE WHEN sl.location_type IN ('damaged', 'quarantine', 'lost') THEN sb.quantity_on_hand ELSE 0 END), 0)::numeric(14,3) AS damaged_stock,
+      COUNT(*) FILTER (WHERE sb.quantity_on_hand <> 0 OR sb.quantity_reserved <> 0)::int AS stock_locations_count
+    FROM stock_balances sb
+    LEFT JOIN stock_locations sl ON sl.id = sb.stock_location_id
+    WHERE sb.product_id = p.id
+  ) stk ON TRUE
+`;
+
 const BASE_PRODUCT_SELECT = `
   SELECT 
     p.*,
@@ -30,7 +45,13 @@ const BASE_PRODUCT_SELECT = `
       WHERE pi.product_id = p.id 
       ORDER BY pi.is_primary DESC, pi.display_order ASC, pi.id ASC 
       LIMIT 1
-    ) AS default_image
+    ) AS default_image,
+    stk.stock_on_hand,
+    stk.stock_reserved,
+    stk.stock_available,
+    stk.sellable_stock,
+    stk.damaged_stock,
+    stk.stock_locations_count
   FROM products p
   JOIN companies c ON c.id = p.company_id
   JOIN categories cat ON cat.id = p.category_id
@@ -38,6 +59,7 @@ const BASE_PRODUCT_SELECT = `
   LEFT JOIN brands b ON b.id = p.brand_id
   LEFT JOIN product_types pt ON pt.id = p.product_type_id
   JOIN units u ON u.id = p.default_unit_id
+  ${PRODUCT_STOCK_LATERAL}
 `;
 
 /**
@@ -57,6 +79,7 @@ export const findAll = async ({
   trackStock,
   allowNegativeStock,
   isActive,
+  stockStatus,
   sortBy = 'product_name',
   sortOrder = 'ASC',
 } = {}) => {
@@ -115,6 +138,17 @@ export const findAll = async ({
     values.push(isActive);
   }
 
+  if (stockStatus === 'in_stock') {
+    conditions.push(`COALESCE((SELECT SUM(sb.available_quantity) FROM stock_balances sb WHERE sb.product_id = p.id), 0) > 0`);
+  } else if (stockStatus === 'low_stock') {
+    conditions.push(`(
+      COALESCE((SELECT SUM(sb.available_quantity) FROM stock_balances sb WHERE sb.product_id = p.id), 0) > 0
+      AND COALESCE((SELECT SUM(sb.available_quantity) FROM stock_balances sb WHERE sb.product_id = p.id), 0) <= 10
+    )`);
+  } else if (stockStatus === 'out_of_stock') {
+    conditions.push(`COALESCE((SELECT SUM(sb.available_quantity) FROM stock_balances sb WHERE sb.product_id = p.id), 0) <= 0`);
+  }
+
   if (search) {
     conditions.push(
       `(p.product_name ILIKE $${paramIndex} OR p.product_code ILIKE $${paramIndex} OR c.company_name ILIKE $${paramIndex} OR b.brand_name ILIKE $${paramIndex})`
@@ -129,6 +163,8 @@ export const findAll = async ({
     id: 'p.id',
     product_code: 'p.product_code',
     product_name: 'p.product_name',
+    stock_available: 'COALESCE(stk.stock_available, 0)',
+    stock_on_hand: 'COALESCE(stk.stock_on_hand, 0)',
     created_at: 'p.created_at',
     is_active: 'p.is_active',
   };
@@ -183,7 +219,13 @@ export const findAll = async ({
         WHERE pv.product_id = p.id AND pp.is_active = TRUE 
         ORDER BY pp.selling_price ASC 
         LIMIT 1
-      ) AS representative_price
+      ) AS representative_price,
+      stk.stock_on_hand,
+      stk.stock_reserved,
+      stk.stock_available,
+      stk.sellable_stock,
+      stk.damaged_stock,
+      stk.stock_locations_count
     FROM products p
     JOIN companies c ON c.id = p.company_id
     JOIN categories cat ON cat.id = p.category_id
@@ -191,6 +233,7 @@ export const findAll = async ({
     LEFT JOIN brands b ON b.id = p.brand_id
     LEFT JOIN product_types pt ON pt.id = p.product_type_id
     JOIN units u ON u.id = p.default_unit_id
+    ${PRODUCT_STOCK_LATERAL}
     ${whereClause}
     ORDER BY ${orderColumn} ${direction}, p.product_name ASC
     LIMIT $${paramIndex++} OFFSET $${paramIndex++}
@@ -238,6 +281,17 @@ export const findAllUnpaginated = async ({
   if (isActive !== undefined && isActive !== null) {
     conditions.push(`p.is_active = $${paramIndex++}`);
     values.push(isActive);
+  }
+
+  if (stockStatus === 'in_stock') {
+    conditions.push(`COALESCE((SELECT SUM(sb.available_quantity) FROM stock_balances sb WHERE sb.product_id = p.id), 0) > 0`);
+  } else if (stockStatus === 'low_stock') {
+    conditions.push(`(
+      COALESCE((SELECT SUM(sb.available_quantity) FROM stock_balances sb WHERE sb.product_id = p.id), 0) > 0
+      AND COALESCE((SELECT SUM(sb.available_quantity) FROM stock_balances sb WHERE sb.product_id = p.id), 0) <= 10
+    )`);
+  } else if (stockStatus === 'out_of_stock') {
+    conditions.push(`COALESCE((SELECT SUM(sb.available_quantity) FROM stock_balances sb WHERE sb.product_id = p.id), 0) <= 0`);
   }
 
   if (search) {
@@ -531,10 +585,28 @@ export const findVariantsByProductId = async (productId, client = null) => {
       c.color_code,
       c.hex_code,
       m.material_name,
-      m.material_code
+      m.material_code,
+      stk.stock_on_hand,
+      stk.stock_reserved,
+      stk.stock_available,
+      stk.sellable_stock,
+      stk.damaged_stock,
+      stk.stock_locations_count
     FROM product_variants pv
     LEFT JOIN colors c ON c.id = pv.color_id
     LEFT JOIN materials m ON m.id = pv.material_id
+    LEFT JOIN LATERAL (
+      SELECT
+        COALESCE(SUM(sb.quantity_on_hand), 0)::numeric(14,3) AS stock_on_hand,
+        COALESCE(SUM(sb.quantity_reserved), 0)::numeric(14,3) AS stock_reserved,
+        COALESCE(SUM(sb.available_quantity), 0)::numeric(14,3) AS stock_available,
+        COALESCE(SUM(CASE WHEN sl.location_type NOT IN ('damaged', 'quarantine', 'lost') THEN sb.available_quantity ELSE 0 END), 0)::numeric(14,3) AS sellable_stock,
+        COALESCE(SUM(CASE WHEN sl.location_type IN ('damaged', 'quarantine', 'lost') THEN sb.quantity_on_hand ELSE 0 END), 0)::numeric(14,3) AS damaged_stock,
+        COUNT(*) FILTER (WHERE sb.quantity_on_hand <> 0 OR sb.quantity_reserved <> 0)::int AS stock_locations_count
+      FROM stock_balances sb
+      LEFT JOIN stock_locations sl ON sl.id = sb.stock_location_id
+      WHERE sb.variant_id = pv.id
+    ) stk ON TRUE
     WHERE pv.product_id = $1
     ORDER BY pv.is_default DESC, pv.id ASC
   `;
@@ -832,12 +904,46 @@ export const findFullProductById = async (id, client = null) => {
   const product = await findById(id, db);
   if (!product) return null;
 
-  const variants = await findVariantsByProductId(id, db);
-  const items = await findVariantItemsByProductId(id, db);
-  const barcodes = await findBarcodesByProductId(id, db);
-  const images = await findImagesByProductId(id, db);
-  const prices = await findPricesByProductId(id, db);
-  const taxes = await findTaxesByProductId(id, db);
+  const [variants, items, barcodes, images, prices, taxes, stockRes] = await Promise.all([
+    findVariantsByProductId(id, db),
+    findVariantItemsByProductId(id, db),
+    findBarcodesByProductId(id, db),
+    findImagesByProductId(id, db),
+    findPricesByProductId(id, db),
+    findTaxesByProductId(id, db),
+    db
+      .query(
+        `
+        SELECT
+          sb.id,
+          sb.stock_location_id,
+          sb.product_id,
+          sb.variant_id,
+          sb.quantity_on_hand,
+          sb.quantity_reserved,
+          sb.available_quantity,
+          sb.average_cost,
+          sb.updated_at,
+          sl.location_code,
+          sl.location_name,
+          sl.location_type,
+          sl.is_default AS is_default_location,
+          b.id AS branch_id,
+          b.branch_code,
+          b.branch_name
+        FROM stock_balances sb
+        JOIN stock_locations sl ON sl.id = sb.stock_location_id
+        LEFT JOIN branches b ON b.id = sl.branch_id
+        WHERE sb.product_id = $1
+        ORDER BY sl.is_default DESC, sb.available_quantity DESC, sl.location_name ASC
+        `,
+        [id]
+      )
+      .catch((err) => {
+        if (err?.code === '42P01') return { rows: [] };
+        throw err;
+      }),
+  ]);
 
   const enrichedVariants = variants.map((v) => {
     const variantItems = items.filter((it) => Number(it.variant_id) === Number(v.id));
@@ -867,6 +973,7 @@ export const findFullProductById = async (id, client = null) => {
     images,
     prices,
     taxes,
+    stockBalances: stockRes.rows,
   };
 };
 

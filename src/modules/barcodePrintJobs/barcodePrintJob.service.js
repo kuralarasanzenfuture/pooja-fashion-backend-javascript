@@ -161,12 +161,12 @@ export const reprintPrintJob = async (id, userOrId = null) => {
   }
 };
 
-export const updatePrintJobStatus = async (id, status, userOrId = null) => {
+export const updatePrintJobStatus = async (id, statusPayload, userOrId = null) => {
   const { user } = resolveActorContext(userOrId);
   const existing = await repo.findById(id);
   if (!existing) throw new NotFoundError(`Print job #${id} not found`);
   assertTenantAccess(user, existing.company_id);
-  const updated = await repo.updateStatus(id, status);
+  const updated = await repo.updateStatus(id, statusPayload);
   return toBarcodePrintJobDTO(updated);
 };
 

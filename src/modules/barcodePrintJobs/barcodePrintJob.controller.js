@@ -50,7 +50,7 @@ export const updateStatus = async (req, res, next) => {
   try {
     const updated = await service.updatePrintJobStatus(
       req.params.id,
-      req.body.status,
+      req.body,
       req.user
     );
     return sendSuccess(res, updated, 'Print job status updated');
