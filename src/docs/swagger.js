@@ -273,6 +273,46 @@ export const swaggerSpec = {
       name: 'Dashboard Analytics',
       description: 'Sales KPIs (today/yesterday/week/month/year/growth/returns/ABV/invoices) and analytics charts',
     },
+    {
+      name: 'Employee Management - Departments',
+      description: 'Store/company department masters (Sales, Billing, Inventory, Accounts, Administration)',
+    },
+    {
+      name: 'Employee Management - Designations',
+      description: 'Employee job designations linked to departments (Store Manager, Cashier, Sales Executive, Store Keeper, Accountant, Sales Supervisor)',
+    },
+    {
+      name: 'Employee Management - Employees',
+      description: 'Normalized employee master (personal info, current/permanent address, employment details, reporting manager & photo upload)',
+    },
+    {
+      name: 'Employee Management - Branch Assignments',
+      description: 'Employee branch history and single active primary branch assignments',
+    },
+    {
+      name: 'Employee Management - Emergency Contacts',
+      description: 'Employee emergency contacts with relationship tracking and primary contact enforcement',
+    },
+    {
+      name: 'Employee Management - Bank Accounts',
+      description: 'Encrypted salary/bank account storage with masked/last4 response formatting',
+    },
+    {
+      name: 'Employee Management - Documents',
+      description: 'Employee Aadhaar, PAN, photo, signature, certificates and letters with verification workflow',
+    },
+    {
+      name: 'Employee Management - Shifts',
+      description: 'Work shift master templates (Morning, Evening, General) with start/end times, break and grace minutes',
+    },
+    {
+      name: 'Employee Management - Salary History',
+      description: 'Employee salary revisions tracking basic, allowances, deductions, gross and net salary with effective date ranges',
+    },
+    {
+      name: 'Employee Management - Shift Assignments',
+      description: 'Employee branch-wise work shift assignments with effective dates and active/inactive statuses',
+    },
   ],
   paths: {
     '/health': {
@@ -7939,6 +7979,246 @@ export const swaggerSpec = {
         tags: ['Dashboard Analytics'],
         summary: 'Category-wise apparel/footwear sales chart',
         responses: { 200: { description: 'Sales by category retrieved successfully' } },
+      },
+    },
+    '/departments': {
+      get: {
+        tags: ['Employee Management - Departments'],
+        summary: 'List departments with designation/employee counts and pagination',
+        responses: { 200: { description: 'Departments retrieved successfully' } },
+      },
+      post: {
+        tags: ['Employee Management - Departments'],
+        summary: 'Create a company department',
+        responses: { 201: { description: 'Department created successfully' } },
+      },
+    },
+    '/departments/seed-defaults': {
+      post: {
+        tags: ['Employee Management - Departments'],
+        summary: 'Seed SALES, BILLING, INVENTORY, ACCOUNTS, and ADMIN departments',
+        responses: { 201: { description: 'Default departments seeded successfully' } },
+      },
+    },
+    '/departments/{id}': {
+      get: {
+        tags: ['Employee Management - Departments'],
+        summary: 'Get department by ID',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Department retrieved successfully' } },
+      },
+      put: {
+        tags: ['Employee Management - Departments'],
+        summary: 'Update department',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Department updated successfully' } },
+      },
+      delete: {
+        tags: ['Employee Management - Departments'],
+        summary: 'Delete unreferenced department',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Department deleted successfully' } },
+      },
+    },
+    '/employee-designations': {
+      get: {
+        tags: ['Employee Management - Designations'],
+        summary: 'List employee designations with department mapping and pagination',
+        responses: { 200: { description: 'Employee designations retrieved successfully' } },
+      },
+      post: {
+        tags: ['Employee Management - Designations'],
+        summary: 'Create an employee designation',
+        responses: { 201: { description: 'Employee designation created successfully' } },
+      },
+    },
+    '/employee-designations/seed-defaults': {
+      post: {
+        tags: ['Employee Management - Designations'],
+        summary: 'Seed MANAGER, CASHIER, SALES-EXEC, STORE-KEEPER, ACCOUNTANT, and SUPERVISOR designations',
+        responses: { 201: { description: 'Default designations seeded successfully' } },
+      },
+    },
+    '/employee-designations/department/{departmentId}': {
+      get: {
+        tags: ['Employee Management - Designations'],
+        summary: 'Get designations belonging to a department',
+        parameters: [{ name: 'departmentId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Department designations retrieved successfully' } },
+      },
+    },
+    '/employee-designations/{id}': {
+      get: {
+        tags: ['Employee Management - Designations'],
+        summary: 'Get designation by ID',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Employee designation retrieved successfully' } },
+      },
+      put: {
+        tags: ['Employee Management - Designations'],
+        summary: 'Update designation',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Employee designation updated successfully' } },
+      },
+      delete: {
+        tags: ['Employee Management - Designations'],
+        summary: 'Delete unreferenced designation',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Employee designation deleted successfully' } },
+      },
+    },
+    '/employees': {
+      get: {
+        tags: ['Employee Management - Employees'],
+        summary: 'List employees with filters, primary branch, department, and designation',
+        responses: { 200: { description: 'Employees fetched successfully' } },
+      },
+      post: {
+        tags: ['Employee Management - Employees'],
+        summary: 'Create employee (supports inline branch_assignments, emergency_contacts, bank_accounts & photo upload)',
+        responses: { 201: { description: 'Employee created successfully' } },
+      },
+    },
+    '/employees/{id}': {
+      get: {
+        tags: ['Employee Management - Employees'],
+        summary: 'Get employee profile by ID',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Employee fetched successfully' } },
+      },
+      put: {
+        tags: ['Employee Management - Employees'],
+        summary: 'Update employee profile',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Employee updated successfully' } },
+      },
+      delete: {
+        tags: ['Employee Management - Employees'],
+        summary: 'Delete unreferenced employee',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Employee deleted successfully' } },
+      },
+    },
+    '/employees/{id}/summary': {
+      get: {
+        tags: ['Employee Management - Employees'],
+        summary: 'Get 360 employee summary including branch history, emergency contacts, bank accounts, and documents',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Employee summary fetched successfully' } },
+      },
+    },
+    '/employee-branch-assignments': {
+      get: {
+        tags: ['Employee Management - Branch Assignments'],
+        summary: 'List employee branch assignments',
+        responses: { 200: { description: 'Branch assignments fetched successfully' } },
+      },
+      post: {
+        tags: ['Employee Management - Branch Assignments'],
+        summary: 'Create employee branch assignment',
+        responses: { 201: { description: 'Branch assignment created successfully' } },
+      },
+    },
+    '/employee-emergency-contacts': {
+      get: {
+        tags: ['Employee Management - Emergency Contacts'],
+        summary: 'List employee emergency contacts',
+        responses: { 200: { description: 'Emergency contacts fetched successfully' } },
+      },
+      post: {
+        tags: ['Employee Management - Emergency Contacts'],
+        summary: 'Create employee emergency contact',
+        responses: { 201: { description: 'Emergency contact created successfully' } },
+      },
+    },
+    '/employee-bank-accounts': {
+      get: {
+        tags: ['Employee Management - Bank Accounts'],
+        summary: 'List employee salary/bank accounts',
+        responses: { 200: { description: 'Employee bank accounts fetched successfully' } },
+      },
+      post: {
+        tags: ['Employee Management - Bank Accounts'],
+        summary: 'Create encrypted employee salary/bank account',
+        responses: { 201: { description: 'Employee bank account created successfully' } },
+      },
+    },
+    '/employee-documents': {
+      get: {
+        tags: ['Employee Management - Documents'],
+        summary: 'List employee documents',
+        responses: { 200: { description: 'Employee documents fetched successfully' } },
+      },
+      post: {
+        tags: ['Employee Management - Documents'],
+        summary: 'Upload or register an employee document',
+        responses: { 201: { description: 'Employee document uploaded successfully' } },
+      },
+    },
+    '/employee-documents/types': {
+      get: {
+        tags: ['Employee Management - Documents'],
+        summary: 'Get suggested employee document type codes and labels',
+        responses: { 200: { description: 'Document types fetched successfully' } },
+      },
+    },
+    '/employee-documents/{id}/verify': {
+      patch: {
+        tags: ['Employee Management - Documents'],
+        summary: 'Verify or reject an employee document',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Verification status updated successfully' } },
+      },
+    },
+    '/employee-shifts': {
+      get: {
+        tags: ['Employee Management - Shifts'],
+        summary: 'List employee work shifts',
+        responses: { 200: { description: 'Employee shifts fetched successfully' } },
+      },
+      post: {
+        tags: ['Employee Management - Shifts'],
+        summary: 'Create employee work shift',
+        responses: { 201: { description: 'Employee shift created successfully' } },
+      },
+    },
+    '/employee-shifts/seed-defaults': {
+      post: {
+        tags: ['Employee Management - Shifts'],
+        summary: 'Seed default MORNING, EVENING, and GENERAL shifts',
+        responses: { 201: { description: 'Default shifts seeded successfully' } },
+      },
+    },
+    '/employee-salary-history': {
+      get: {
+        tags: ['Employee Management - Salary History'],
+        summary: 'List employee salary history revisions',
+        responses: { 200: { description: 'Salary history fetched successfully' } },
+      },
+      post: {
+        tags: ['Employee Management - Salary History'],
+        summary: 'Record a salary structure or revision (auto-calculates gross & net salary)',
+        responses: { 201: { description: 'Salary revision created successfully' } },
+      },
+    },
+    '/employee-salary-history/employee/{employeeId}/current': {
+      get: {
+        tags: ['Employee Management - Salary History'],
+        summary: 'Get current active salary structure for an employee',
+        parameters: [{ name: 'employeeId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Current salary fetched successfully' } },
+      },
+    },
+    '/employee-shift-assignments': {
+      get: {
+        tags: ['Employee Management - Shift Assignments'],
+        summary: 'List employee branch shift assignments',
+        responses: { 200: { description: 'Shift assignments fetched successfully' } },
+      },
+      post: {
+        tags: ['Employee Management - Shift Assignments'],
+        summary: 'Assign employee to a branch shift',
+        responses: { 201: { description: 'Shift assignment created successfully' } },
       },
     },
   },

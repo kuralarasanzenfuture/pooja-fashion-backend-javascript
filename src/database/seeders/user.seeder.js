@@ -12,31 +12,31 @@ const DEFAULT_EMPLOYEES = [
     employeeCode: 'EMP-0001',
     firstName: 'Super',
     lastName: 'Administrator',
-    displayName: 'Super Admin',
+    displayName: 'Super Administrator',
     email: 'superadmin@poojafashion.com',
-    phone: '+919999900001',
-    designation: 'Chief Technology Officer / Super Admin',
-    department: 'Executive Management',
-    employmentType: 'full_time',
+    mobile: '+919999900001',
+    joiningDate: '2026-01-01',
+    employmentType: 'permanent',
     employmentStatus: 'active',
     city: 'Hosur',
     state: 'Tamil Nadu',
     country: 'India',
+    notes: 'Chief Technology Officer / Super Admin - Executive Management',
   },
   {
     employeeCode: 'EMP-0002',
     firstName: 'System',
     lastName: 'Administrator',
-    displayName: 'System Admin',
+    displayName: 'System Administrator',
     email: 'admin@poojafashion.com',
-    phone: '+919999900002',
-    designation: 'General Manager / Administrator',
-    department: 'Operations & Management',
-    employmentType: 'full_time',
+    mobile: '+919999900002',
+    joiningDate: '2026-01-01',
+    employmentType: 'permanent',
     employmentStatus: 'active',
     city: 'Hosur',
     state: 'Tamil Nadu',
     country: 'India',
+    notes: 'General Manager / Administrator - Operations & Management',
   },
 ];
 
@@ -82,7 +82,7 @@ const DEFAULT_SYSTEM_USERS = [
  * @param {string|number} [options.branchId]
  * @returns {Promise<{ usersCreated: number, usersUpdated: number, users: Array, employees: Array }>}
  */
-export const seedUsers = async ({ companyId = null, branchId = null } = {}) => {
+export const seedUsers = async ({ companyId = null, branchId: _branchId = null } = {}) => {
   const pool = getDatabasePool();
 
   if (!pool) {
@@ -135,23 +135,21 @@ export const seedUsers = async ({ companyId = null, branchId = null } = {}) => {
           const insertEmpQuery = `
             INSERT INTO employees (
               company_id,
-              branch_id,
               employee_code,
               first_name,
               last_name,
-              display_name,
               email,
-              phone,
-              designation,
-              department,
+              mobile,
+              joining_date,
               employment_type,
               employment_status,
-              city,
-              state,
-              country
+              current_city,
+              current_state,
+              current_country,
+              notes
             )
             VALUES (
-              $1, NULL, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+              $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
             )
             RETURNING *;
           `;
@@ -160,36 +158,33 @@ export const seedUsers = async ({ companyId = null, branchId = null } = {}) => {
             empDef.employeeCode,
             empDef.firstName,
             empDef.lastName,
-            empDef.displayName,
             empDef.email,
-            empDef.phone,
-            empDef.designation,
-            empDef.department,
+            empDef.mobile,
+            empDef.joiningDate,
             empDef.employmentType,
             empDef.employmentStatus,
             empDef.city,
             empDef.state,
             empDef.country,
+            empDef.notes,
           ]);
           emp = empResult.rows[0];
-          console.log(`  + Seeded Employee: [${emp.employee_code}] ${emp.display_name} (All Branches)`);
+          console.log(`  + Seeded Employee: [${emp.employee_code}] ${empDef.displayName} (All Branches)`);
         } else {
           const updateEmpQuery = `
             UPDATE employees SET
-              branch_id = NULL,
               first_name = $2,
               last_name = $3,
-              display_name = $4,
-              email = $5,
-              phone = $6,
-              designation = $7,
-              department = $8,
-              employment_type = $9,
-              employment_status = $10,
-              city = $11,
-              state = $12,
-              country = $13,
-              updated_at = CURRENT_TIMESTAMP
+              email = $4,
+              mobile = $5,
+              joining_date = COALESCE(joining_date, $6),
+              employment_type = $7,
+              employment_status = $8,
+              current_city = COALESCE(current_city, $9),
+              current_state = COALESCE(current_state, $10),
+              current_country = COALESCE(current_country, $11),
+              notes = COALESCE(notes, $12),
+              updated_at = NOW()
             WHERE id = $1
             RETURNING *;
           `;
@@ -197,19 +192,18 @@ export const seedUsers = async ({ companyId = null, branchId = null } = {}) => {
             existingEmpRes.rows[0].id,
             empDef.firstName,
             empDef.lastName,
-            empDef.displayName,
             empDef.email,
-            empDef.phone,
-            empDef.designation,
-            empDef.department,
+            empDef.mobile,
+            empDef.joiningDate,
             empDef.employmentType,
             empDef.employmentStatus,
             empDef.city,
             empDef.state,
             empDef.country,
+            empDef.notes,
           ]);
           emp = empResult.rows[0];
-          console.log(`  • Updated Employee: [${emp.employee_code}] ${emp.display_name} (All Branches)`);
+          console.log(`  • Updated Employee: [${emp.employee_code}] ${empDef.displayName} (All Branches)`);
         }
 
         seededEmployees.push(emp);
@@ -372,6 +366,13 @@ export const seedUsers = async ({ companyId = null, branchId = null } = {}) => {
             `username='${userDef.username}', ` +
             `email='${userDef.email}' ` +
             `(ID: ${user.id}) [Scope: All Companies & All Branches]`
+        );
+      }
+
+      if (employeeId && user?.id) {
+        await client.query(
+          `UPDATE employees SET user_id = COALESCE(user_id, $1) WHERE id = $2`,
+          [user.id, employeeId]
         );
       }
 

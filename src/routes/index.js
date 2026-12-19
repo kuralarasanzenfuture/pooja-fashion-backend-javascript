@@ -11,7 +11,6 @@ import branchAddressRoutes from '../modules/branches/branchAddresses/branchAddre
 import branchContactRoutes from '../modules/branches/branchContacts/branchContact.routes.js';
 import roleRoutes from '../modules/roles/role.routes.js';
 import userRoutes from '../modules/users/user.routes.js';
-import employeeRoutes from '../modules/employees/employee.routes.js';
 import productMasterRoutes from '../modules/product-master/productMaster.routes.js';
 import brandRoutes from '../modules/product-master/brands/brand.routes.js';
 import sizeGroupRoutes from '../modules/product-master/sizeGroups/sizeGroup.routes.js';
@@ -82,6 +81,18 @@ import posRoutes, {
   salesExchangeRoutes,
 } from '../modules/POS/pos.routes.js';
 import dashboardRoutes from '../modules/dashboard/dashboard.routes.js';
+import employeeManagementRoutes, {
+  departmentRoutes,
+  employeeDesignationRoutes,
+  employeeRoutes,
+  employeeBranchAssignmentRoutes,
+  employeeEmergencyContactRoutes,
+  employeeBankAccountRoutes,
+  employeeDocumentRoutes,
+  employeeShiftRoutes,
+  employeeSalaryHistoryRoutes,
+  employeeShiftAssignmentRoutes,
+} from '../modules/employeeManagement/employeeManagement.routes.js';
 import authRoutes from '../modules/auth/auth.routes.js';
 
 const router = Router();
@@ -178,6 +189,25 @@ router.use('/sales-returns', salesReturnRoutes);
 router.use('/sales-exchanges', salesExchangeRoutes);
 router.use('/pos', posRoutes);
 router.use('/dashboard', dashboardRoutes);
+router.use('/departments', departmentRoutes);
+router.use('/employee-designations', employeeDesignationRoutes);
+router.use('/designations', employeeDesignationRoutes);
+router.use('/employee-branch-assignments', employeeBranchAssignmentRoutes);
+router.use('/employee_branch_assignments', employeeBranchAssignmentRoutes);
+router.use('/employee-emergency-contacts', employeeEmergencyContactRoutes);
+router.use('/employee_emergency_contacts', employeeEmergencyContactRoutes);
+router.use('/employee-bank-accounts', employeeBankAccountRoutes);
+router.use('/employee_bank_accounts', employeeBankAccountRoutes);
+router.use('/employee-documents', employeeDocumentRoutes);
+router.use('/employee_documents', employeeDocumentRoutes);
+router.use('/employee-shifts', employeeShiftRoutes);
+router.use('/employee_shifts', employeeShiftRoutes);
+router.use('/shifts', employeeShiftRoutes);
+router.use('/employee-salary-history', employeeSalaryHistoryRoutes);
+router.use('/employee_salary_history', employeeSalaryHistoryRoutes);
+router.use('/employee-shift-assignments', employeeShiftAssignmentRoutes);
+router.use('/employee_shift_assignments', employeeShiftAssignmentRoutes);
+router.use('/employee-management', employeeManagementRoutes);
 
 // v1 API aliases
 router.use('/v1/products', productRoutes);
@@ -236,5 +266,18 @@ router.use('/v1/label-templates', labelTemplateRoutes);
 router.use('/v1/barcode-print-jobs', barcodePrintJobRoutes);
 router.use('/v1/barcode-settings', barcodeSettingRoutes);
 router.use('/v1/barcode-printers', barcodePrinterRoutes);
+router.use('/v1/employees', employeeRoutes);
+router.use('/v1/departments', departmentRoutes);
+router.use('/v1/employee-designations', employeeDesignationRoutes);
+router.use('/v1/designations', employeeDesignationRoutes);
+router.use('/v1/employee-branch-assignments', employeeBranchAssignmentRoutes);
+router.use('/v1/employee-emergency-contacts', employeeEmergencyContactRoutes);
+router.use('/v1/employee-bank-accounts', employeeBankAccountRoutes);
+router.use('/v1/employee-documents', employeeDocumentRoutes);
+router.use('/v1/employee-shifts', employeeShiftRoutes);
+router.use('/v1/shifts', employeeShiftRoutes);
+router.use('/v1/employee-salary-history', employeeSalaryHistoryRoutes);
+router.use('/v1/employee-shift-assignments', employeeShiftAssignmentRoutes);
+router.use('/v1/employee-management', employeeManagementRoutes);
 
 export default router;

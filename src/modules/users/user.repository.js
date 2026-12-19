@@ -80,7 +80,9 @@ export const findAll = async ({
       c.company_name, c.company_code,
       b.branch_name, b.branch_code,
       r.role_code, r.role_name, r.is_system_role,
-      e.employee_code, e.display_name, e.first_name, e.last_name
+      e.employee_code,
+      NULLIF(BTRIM(CONCAT_WS(' ', e.first_name, e.middle_name, e.last_name)), '') AS display_name,
+      e.first_name, e.last_name
     FROM users u
     LEFT JOIN companies c ON c.id = u.company_id
     LEFT JOIN branches b ON b.id = u.branch_id
@@ -111,7 +113,9 @@ export const findById = async (id) => {
       c.company_name, c.company_code,
       b.branch_name, b.branch_code,
       r.role_code, r.role_name, r.is_system_role,
-      e.employee_code, e.display_name, e.first_name, e.last_name
+      e.employee_code,
+      NULLIF(BTRIM(CONCAT_WS(' ', e.first_name, e.middle_name, e.last_name)), '') AS display_name,
+      e.first_name, e.last_name
     FROM users u
     LEFT JOIN companies c ON c.id = u.company_id
     LEFT JOIN branches b ON b.id = u.branch_id

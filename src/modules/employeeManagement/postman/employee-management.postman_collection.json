@@ -1,0 +1,662 @@
+{
+  "info": {
+    "_postman_id": "pooja-fashion-employee-management-v2",
+    "name": "Pooja Fashion - Employee Management Complete API",
+    "description": "Complete Postman v2.1 collection covering all 95 routes across Departments, Designations, Employees, Branch Assignments, Emergency Contacts, Bank Accounts, Documents, Shifts, Salary History, and Shift Assignments.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{auth_token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "0. Authentication & Token Setup",
+      "item": [
+        {
+          "name": "Login (Auto-Save JWT Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const token = pm.response.json()?.data?.tokens?.accessToken;",
+                  "  if (token) pm.collectionVariables.set('auth_token', token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"identifier\": \"superadmin\",\n  \"password\": \"SuperAdmin@123\"\n}" },
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Departments",
+      "item": [
+        {
+          "name": "1.1 Seed Default Departments",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}}\n}" },
+            "url": { "raw": "{{base_url}}/api/departments/seed-defaults", "host": ["{{base_url}}"], "path": ["api", "departments", "seed-defaults"] }
+          }
+        },
+        {
+          "name": "1.2 Create Department",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json()?.data; if (d?.id) pm.collectionVariables.set('department_id', String(d.id));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"department_code\": \"TAILORING\",\n  \"department_name\": \"Alterations & Tailoring\",\n  \"description\": \"Custom saree fall/pico and garment alteration desk\"\n}" },
+            "url": { "raw": "{{base_url}}/api/departments", "host": ["{{base_url}}"], "path": ["api", "departments"] }
+          }
+        },
+        {
+          "name": "1.3 List Departments (Paginated)",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/departments?company_id={{company_id}}&page=1&limit=20", "host": ["{{base_url}}"], "path": ["api", "departments"] } }
+        },
+        {
+          "name": "1.4 Get All Departments",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/departments/all?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "departments", "all"] } }
+        },
+        {
+          "name": "1.5 Get Department Stats",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/departments/stats?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "departments", "stats"] } }
+        },
+        {
+          "name": "1.6 Get Department by ID",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/departments/{{department_id}}", "host": ["{{base_url}}"], "path": ["api", "departments", "{{department_id}}"] } }
+        },
+        {
+          "name": "1.7 Update Department",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"description\": \"Updated garment tailoring and bridal alteration unit\"\n}" },
+            "url": { "raw": "{{base_url}}/api/departments/{{department_id}}", "host": ["{{base_url}}"], "path": ["api", "departments", "{{department_id}}"] }
+          }
+        },
+        {
+          "name": "1.8 Update Department Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"is_active\": true\n}" },
+            "url": { "raw": "{{base_url}}/api/departments/{{department_id}}/status", "host": ["{{base_url}}"], "path": ["api", "departments", "{{department_id}}", "status"] }
+          }
+        },
+        {
+          "name": "1.9 Delete Department",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/departments/{{department_id}}", "host": ["{{base_url}}"], "path": ["api", "departments", "{{department_id}}"] } }
+        }
+      ]
+    },
+    {
+      "name": "2. Employee Designations",
+      "item": [
+        {
+          "name": "2.1 Seed Default Designations",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}}\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-designations/seed-defaults", "host": ["{{base_url}}"], "path": ["api", "employee-designations", "seed-defaults"] }
+          }
+        },
+        {
+          "name": "2.2 Create Designation",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json()?.data; if (d?.id) pm.collectionVariables.set('designation_id', String(d.id));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"department_id\": {{department_id}},\n  \"designation_code\": \"MASTER-TAILOR\",\n  \"designation_name\": \"Master Tailor\",\n  \"description\": \"Senior master cutter for bridal blouse & alteration work\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-designations", "host": ["{{base_url}}"], "path": ["api", "employee-designations"] }
+          }
+        },
+        {
+          "name": "2.3 List Designations (Paginated)",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-designations?company_id={{company_id}}&page=1&limit=20", "host": ["{{base_url}}"], "path": ["api", "employee-designations"] } }
+        },
+        {
+          "name": "2.4 Get All Designations",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-designations/all?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-designations", "all"] } }
+        },
+        {
+          "name": "2.5 Get Designation Stats",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-designations/stats?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-designations", "stats"] } }
+        },
+        {
+          "name": "2.6 Get Designations by Department",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-designations/department/{{department_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-designations", "department", "{{department_id}}"] } }
+        },
+        {
+          "name": "2.7 Get Designation by ID",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-designations/{{designation_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-designations", "{{designation_id}}"] } }
+        },
+        {
+          "name": "2.8 Update Designation",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"description\": \"Senior master cutter and quality finisher\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-designations/{{designation_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-designations", "{{designation_id}}"] }
+          }
+        },
+        {
+          "name": "2.9 Update Designation Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"is_active\": true\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-designations/{{designation_id}}/status", "host": ["{{base_url}}"], "path": ["api", "employee-designations", "{{designation_id}}", "status"] }
+          }
+        },
+        {
+          "name": "2.10 Delete Designation",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/employee-designations/{{designation_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-designations", "{{designation_id}}"] } }
+        }
+      ]
+    },
+    {
+      "name": "3. Employees Master",
+      "item": [
+        {
+          "name": "3.1 Create Employee (With Inline Branch, Emergency Contact & Bank Account)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json()?.data; if (d?.id) pm.collectionVariables.set('employee_id', String(d.id)); if (d?.employee_code) pm.collectionVariables.set('employee_code', String(d.employee_code));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": {{company_id}},\n  \"first_name\": \"Kavya\",\n  \"middle_name\": \"S\",\n  \"last_name\": \"Rajan\",\n  \"email\": \"kavya.rajan@poojafashion.com\",\n  \"mobile\": \"9876543991\",\n  \"gender\": \"female\",\n  \"date_of_birth\": \"1997-04-12\",\n  \"blood_group\": \"B+\",\n  \"current_address_line1\": \"24 Gandhi Nagar Main Road\",\n  \"current_city\": \"Hosur\",\n  \"current_district\": \"Krishnagiri\",\n  \"current_state\": \"Tamil Nadu\",\n  \"current_postal_code\": \"635109\",\n  \"permanent_address_same_as_current\": true,\n  \"joining_date\": \"2026-12-01\",\n  \"department_id\": {{department_id}},\n  \"designation_id\": {{designation_id}},\n  \"employment_type\": \"probation\",\n  \"employment_status\": \"active\",\n  \"branch_assignments\": [\n    {\n      \"branch_id\": {{branch_id}},\n      \"is_primary\": true,\n      \"effective_from\": \"2026-12-01\"\n    }\n  ],\n  \"emergency_contacts\": [\n    {\n      \"contact_name\": \"Rajan M\",\n      \"relationship\": \"father\",\n      \"mobile\": \"9876543992\",\n      \"is_primary\": true\n    }\n  ],\n  \"bank_accounts\": [\n    {\n      \"bank_name\": \"State Bank of India\",\n      \"branch_name\": \"Hosur Town\",\n      \"account_holder_name\": \"Kavya S Rajan\",\n      \"account_number\": \"309122334455\",\n      \"account_type\": \"salary\",\n      \"ifsc_code\": \"SBIN0000849\",\n      \"is_primary\": true\n    }\n  ]\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/employees", "host": ["{{base_url}}"], "path": ["api", "employees"] }
+          }
+        },
+        {
+          "name": "3.2 List Employees (Paginated & Filtered)",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employees?company_id={{company_id}}&page=1&limit=20", "host": ["{{base_url}}"], "path": ["api", "employees"] } }
+        },
+        {
+          "name": "3.3 Get All Employees",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employees/all?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employees", "all"] } }
+        },
+        {
+          "name": "3.4 Get Employee Stats",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employees/stats?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employees", "stats"] } }
+        },
+        {
+          "name": "3.5 Check Employee Code Availability",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employees/check-code?company_id={{company_id}}&employee_code={{employee_code}}", "host": ["{{base_url}}"], "path": ["api", "employees", "check-code"] } }
+        },
+        {
+          "name": "3.6 Get Employee by Company & Code",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employees/code/{{company_id}}/{{employee_code}}", "host": ["{{base_url}}"], "path": ["api", "employees", "code", "{{company_id}}", "{{employee_code}}"] } }
+        },
+        {
+          "name": "3.7 Get Complete Employee 360 Summary",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employees/{{employee_id}}/summary", "host": ["{{base_url}}"], "path": ["api", "employees", "{{employee_id}}", "summary"] } }
+        },
+        {
+          "name": "3.8 Get Employee by ID",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employees/{{employee_id}}", "host": ["{{base_url}}"], "path": ["api", "employees", "{{employee_id}}"] } }
+        },
+        {
+          "name": "3.9 Update Employee",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"employment_type\": \"permanent\",\n  \"confirmation_date\": \"2026-12-15\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employees/{{employee_id}}", "host": ["{{base_url}}"], "path": ["api", "employees", "{{employee_id}}"] }
+          }
+        },
+        {
+          "name": "3.10 Upload Employee Photo",
+          "request": {
+            "method": "POST",
+            "body": { "mode": "formdata", "formdata": [{ "key": "profile_image", "type": "file", "src": [] }] },
+            "url": { "raw": "{{base_url}}/api/employees/{{employee_id}}/photo", "host": ["{{base_url}}"], "path": ["api", "employees", "{{employee_id}}", "photo"] }
+          }
+        },
+        {
+          "name": "3.11 Delete Employee Photo",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/employees/{{employee_id}}/photo", "host": ["{{base_url}}"], "path": ["api", "employees", "{{employee_id}}", "photo"] } }
+        },
+        {
+          "name": "3.12 Update Employee Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"employment_status\": \"active\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employees/{{employee_id}}/status", "host": ["{{base_url}}"], "path": ["api", "employees", "{{employee_id}}", "status"] }
+          }
+        },
+        {
+          "name": "3.13 Delete Employee",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/employees/{{employee_id}}", "host": ["{{base_url}}"], "path": ["api", "employees", "{{employee_id}}"] } }
+        }
+      ]
+    },
+    {
+      "name": "4. Employee Branch Assignments",
+      "item": [
+        {
+          "name": "4.1 Create Branch Assignment",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json()?.data; if (d?.id) pm.collectionVariables.set('assignment_id', String(d.id));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"employee_id\": {{employee_id}},\n  \"branch_id\": {{branch_id}},\n  \"is_primary\": true,\n  \"effective_from\": \"2026-12-01\",\n  \"assignment_status\": \"active\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-branch-assignments", "host": ["{{base_url}}"], "path": ["api", "employee-branch-assignments"] }
+          }
+        },
+        {
+          "name": "4.2 List Branch Assignments",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-branch-assignments?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-branch-assignments"] } }
+        },
+        {
+          "name": "4.3 Get All Branch Assignments",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-branch-assignments/all?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-branch-assignments", "all"] } }
+        },
+        {
+          "name": "4.4 Get Branch Assignments by Employee",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-branch-assignments/employee/{{employee_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-branch-assignments", "employee", "{{employee_id}}"] } }
+        },
+        {
+          "name": "4.5 Get Branch Assignment by ID",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-branch-assignments/{{assignment_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-branch-assignments", "{{assignment_id}}"] } }
+        },
+        {
+          "name": "4.6 Update Branch Assignment",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"effective_to\": \"2027-12-31\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-branch-assignments/{{assignment_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-branch-assignments", "{{assignment_id}}"] }
+          }
+        },
+        {
+          "name": "4.7 Set Primary Branch Assignment",
+          "request": { "method": "PATCH", "url": { "raw": "{{base_url}}/api/employee-branch-assignments/{{assignment_id}}/primary", "host": ["{{base_url}}"], "path": ["api", "employee-branch-assignments", "{{assignment_id}}", "primary"] } }
+        },
+        {
+          "name": "4.8 Update Branch Assignment Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"assignment_status\": \"active\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-branch-assignments/{{assignment_id}}/status", "host": ["{{base_url}}"], "path": ["api", "employee-branch-assignments", "{{assignment_id}}", "status"] }
+          }
+        },
+        {
+          "name": "4.9 Delete Branch Assignment",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/employee-branch-assignments/{{assignment_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-branch-assignments", "{{assignment_id}}"] } }
+        }
+      ]
+    },
+    {
+      "name": "5. Employee Emergency Contacts",
+      "item": [
+        {
+          "name": "5.1 Create Emergency Contact",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json()?.data; if (d?.id) pm.collectionVariables.set('emergency_contact_id', String(d.id));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"employee_id\": {{employee_id}},\n  \"contact_name\": \"Lakshmi Rajan\",\n  \"relationship\": \"mother\",\n  \"mobile\": \"9876500112\",\n  \"is_primary\": false\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-emergency-contacts", "host": ["{{base_url}}"], "path": ["api", "employee-emergency-contacts"] }
+          }
+        },
+        {
+          "name": "5.2 List Emergency Contacts",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-emergency-contacts?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-emergency-contacts"] } }
+        },
+        {
+          "name": "5.3 Get All Emergency Contacts",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-emergency-contacts/all?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-emergency-contacts", "all"] } }
+        },
+        {
+          "name": "5.4 Get Emergency Contacts by Employee",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-emergency-contacts/employee/{{employee_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-emergency-contacts", "employee", "{{employee_id}}"] } }
+        },
+        {
+          "name": "5.5 Get Emergency Contact by ID",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-emergency-contacts/{{emergency_contact_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-emergency-contacts", "{{emergency_contact_id}}"] } }
+        },
+        {
+          "name": "5.6 Update Emergency Contact",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"alternate_mobile\": \"9876500119\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-emergency-contacts/{{emergency_contact_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-emergency-contacts", "{{emergency_contact_id}}"] }
+          }
+        },
+        {
+          "name": "5.7 Set Primary Emergency Contact",
+          "request": { "method": "PATCH", "url": { "raw": "{{base_url}}/api/employee-emergency-contacts/{{emergency_contact_id}}/primary", "host": ["{{base_url}}"], "path": ["api", "employee-emergency-contacts", "{{emergency_contact_id}}", "primary"] } }
+        },
+        {
+          "name": "5.8 Delete Emergency Contact",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/employee-emergency-contacts/{{emergency_contact_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-emergency-contacts", "{{emergency_contact_id}}"] } }
+        }
+      ]
+    },
+    {
+      "name": "6. Employee Bank Accounts",
+      "item": [
+        {
+          "name": "6.1 Create Employee Bank Account",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json()?.data; if (d?.id) pm.collectionVariables.set('bank_account_id', String(d.id));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"employee_id\": {{employee_id}},\n  \"bank_name\": \"HDFC Bank\",\n  \"branch_name\": \"Hosur Main\",\n  \"account_holder_name\": \"Kavya S Rajan\",\n  \"account_number\": \"5010099887766\",\n  \"account_type\": \"salary\",\n  \"ifsc_code\": \"HDFC0001824\",\n  \"is_primary\": true\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-bank-accounts", "host": ["{{base_url}}"], "path": ["api", "employee-bank-accounts"] }
+          }
+        },
+        {
+          "name": "6.2 List Employee Bank Accounts",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-bank-accounts?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-bank-accounts"] } }
+        },
+        {
+          "name": "6.3 Get All Employee Bank Accounts",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-bank-accounts/all?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-bank-accounts", "all"] } }
+        },
+        {
+          "name": "6.4 Get Bank Accounts by Employee",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-bank-accounts/employee/{{employee_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-bank-accounts", "employee", "{{employee_id}}"] } }
+        },
+        {
+          "name": "6.5 Get Employee Bank Account by ID",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-bank-accounts/{{bank_account_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-bank-accounts", "{{bank_account_id}}"] } }
+        },
+        {
+          "name": "6.6 Update Employee Bank Account",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"branch_name\": \"Hosur Sipcot Phase 1\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-bank-accounts/{{bank_account_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-bank-accounts", "{{bank_account_id}}"] }
+          }
+        },
+        {
+          "name": "6.7 Set Primary Bank Account",
+          "request": { "method": "PATCH", "url": { "raw": "{{base_url}}/api/employee-bank-accounts/{{bank_account_id}}/primary", "host": ["{{base_url}}"], "path": ["api", "employee-bank-accounts", "{{bank_account_id}}", "primary"] } }
+        },
+        {
+          "name": "6.8 Update Bank Account Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"is_active\": true\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-bank-accounts/{{bank_account_id}}/status", "host": ["{{base_url}}"], "path": ["api", "employee-bank-accounts", "{{bank_account_id}}", "status"] }
+          }
+        },
+        {
+          "name": "6.9 Delete Employee Bank Account",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/employee-bank-accounts/{{bank_account_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-bank-accounts", "{{bank_account_id}}"] } }
+        }
+      ]
+    },
+    {
+      "name": "7. Employee Documents",
+      "item": [
+        {
+          "name": "7.1 Get Suggested Document Types",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-documents/types", "host": ["{{base_url}}"], "path": ["api", "employee-documents", "types"] } }
+        },
+        {
+          "name": "7.2 Upload / Create Employee Document",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json()?.data; if (d?.id) pm.collectionVariables.set('document_id', String(d.id));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"employee_id\": {{employee_id}},\n  \"document_type\": \"aadhaar\",\n  \"document_number\": \"412398765432\",\n  \"file_name\": \"kavya-aadhaar.pdf\",\n  \"file_url\": \"/uploads/employees/kavya-aadhaar.pdf\",\n  \"mime_type\": \"application/pdf\",\n  \"issue_date\": \"2020-01-15\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-documents", "host": ["{{base_url}}"], "path": ["api", "employee-documents"] }
+          }
+        },
+        {
+          "name": "7.3 List Employee Documents",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-documents?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-documents"] } }
+        },
+        {
+          "name": "7.4 Get All Employee Documents",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-documents/all?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-documents", "all"] } }
+        },
+        {
+          "name": "7.5 Get Documents by Employee",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-documents/employee/{{employee_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-documents", "employee", "{{employee_id}}"] } }
+        },
+        {
+          "name": "7.6 Get Employee Document by ID",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-documents/{{document_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-documents", "{{document_id}}"] } }
+        },
+        {
+          "name": "7.7 Update Employee Document",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"remarks\": \"Verified front and back Aadhaar scan\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-documents/{{document_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-documents", "{{document_id}}"] }
+          }
+        },
+        {
+          "name": "7.8 Verify or Reject Employee Document",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"verification_status\": \"verified\",\n  \"remarks\": \"Matched original Aadhaar\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-documents/{{document_id}}/verify", "host": ["{{base_url}}"], "path": ["api", "employee-documents", "{{document_id}}", "verify"] }
+          }
+        },
+        {
+          "name": "7.9 Delete Employee Document",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/employee-documents/{{document_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-documents", "{{document_id}}"] } }
+        }
+      ]
+    },
+    {
+      "name": "8. Employee Shifts",
+      "item": [
+        {
+          "name": "8.1 Seed Default Shifts",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}}\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-shifts/seed-defaults", "host": ["{{base_url}}"], "path": ["api", "employee-shifts", "seed-defaults"] }
+          }
+        },
+        {
+          "name": "8.2 Create Shift",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json()?.data; if (d?.id) pm.collectionVariables.set('shift_id', String(d.id));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"shift_code\": \"WEEKEND\",\n  \"shift_name\": \"Weekend Extended Shift\",\n  \"start_time\": \"10:00\",\n  \"end_time\": \"21:30\",\n  \"break_minutes\": 45,\n  \"grace_minutes\": 10\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-shifts", "host": ["{{base_url}}"], "path": ["api", "employee-shifts"] }
+          }
+        },
+        {
+          "name": "8.3 List Shifts",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-shifts?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-shifts"] } }
+        },
+        {
+          "name": "8.4 Get All Shifts",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-shifts/all?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-shifts", "all"] } }
+        },
+        {
+          "name": "8.5 Get Shift Stats",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-shifts/stats?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-shifts", "stats"] } }
+        },
+        {
+          "name": "8.6 Get Shift by ID",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-shifts/{{shift_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-shifts", "{{shift_id}}"] } }
+        },
+        {
+          "name": "8.7 Update Shift",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"grace_minutes\": 15\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-shifts/{{shift_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-shifts", "{{shift_id}}"] }
+          }
+        },
+        {
+          "name": "8.8 Update Shift Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"is_active\": true\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-shifts/{{shift_id}}/status", "host": ["{{base_url}}"], "path": ["api", "employee-shifts", "{{shift_id}}", "status"] }
+          }
+        },
+        {
+          "name": "8.9 Delete Shift",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/employee-shifts/{{shift_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-shifts", "{{shift_id}}"] } }
+        }
+      ]
+    },
+    {
+      "name": "9. Employee Salary History",
+      "item": [
+        {
+          "name": "9.1 Create Salary Revision",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json()?.data; if (d?.id) pm.collectionVariables.set('salary_history_id', String(d.id));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"employee_id\": {{employee_id}},\n  \"salary_type\": \"monthly\",\n  \"basic_salary\": 18000,\n  \"allowances\": 2000,\n  \"deductions\": 500,\n  \"effective_from\": \"2026-06-01\",\n  \"revision_reason\": \"Mid-year performance revision\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-salary-history", "host": ["{{base_url}}"], "path": ["api", "employee-salary-history"] }
+          }
+        },
+        {
+          "name": "9.2 List Salary History",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-salary-history?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-salary-history"] } }
+        },
+        {
+          "name": "9.3 Get All Salary History",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-salary-history/all?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-salary-history", "all"] } }
+        },
+        {
+          "name": "9.4 Get Salary Stats",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-salary-history/stats?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-salary-history", "stats"] } }
+        },
+        {
+          "name": "9.5 Get Salary History by Employee",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-salary-history/employee/{{employee_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-salary-history", "employee", "{{employee_id}}"] } }
+        },
+        {
+          "name": "9.6 Get Current Salary by Employee",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-salary-history/employee/{{employee_id}}/current", "host": ["{{base_url}}"], "path": ["api", "employee-salary-history", "employee", "{{employee_id}}", "current"] } }
+        },
+        {
+          "name": "9.7 Get Salary History by ID",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-salary-history/{{salary_history_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-salary-history", "{{salary_history_id}}"] } }
+        },
+        {
+          "name": "9.8 Update Salary Record",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"allowances\": 2500,\n  \"revision_reason\": \"Added travel allowance\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-salary-history/{{salary_history_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-salary-history", "{{salary_history_id}}"] }
+          }
+        },
+        {
+          "name": "9.9 Delete Salary Record",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/employee-salary-history/{{salary_history_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-salary-history", "{{salary_history_id}}"] } }
+        }
+      ]
+    },
+    {
+      "name": "10. Employee Shift Assignments",
+      "item": [
+        {
+          "name": "10.1 Create Shift Assignment",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json()?.data; if (d?.id) pm.collectionVariables.set('shift_assignment_id', String(d.id));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"employee_id\": {{employee_id}},\n  \"branch_id\": {{branch_id}},\n  \"shift_id\": {{shift_id}},\n  \"effective_from\": \"2026-06-01\",\n  \"assignment_status\": \"active\",\n  \"close_previous\": true\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-shift-assignments", "host": ["{{base_url}}"], "path": ["api", "employee-shift-assignments"] }
+          }
+        },
+        {
+          "name": "10.2 List Shift Assignments",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-shift-assignments?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-shift-assignments"] } }
+        },
+        {
+          "name": "10.3 Get All Shift Assignments",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-shift-assignments/all?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-shift-assignments", "all"] } }
+        },
+        {
+          "name": "10.4 Get Shift Assignment Stats",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-shift-assignments/stats?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-shift-assignments", "stats"] } }
+        },
+        {
+          "name": "10.5 Get Shift Assignments by Employee",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-shift-assignments/employee/{{employee_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-shift-assignments", "employee", "{{employee_id}}"] } }
+        },
+        {
+          "name": "10.6 Get Shift Assignments by Shift",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-shift-assignments/shift/{{shift_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-shift-assignments", "shift", "{{shift_id}}"] } }
+        },
+        {
+          "name": "10.7 Get Shift Assignment by ID",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-shift-assignments/{{shift_assignment_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-shift-assignments", "{{shift_assignment_id}}"] } }
+        },
+        {
+          "name": "10.8 Update Shift Assignment",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"effective_to\": \"2026-12-31\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-shift-assignments/{{shift_assignment_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-shift-assignments", "{{shift_assignment_id}}"] }
+          }
+        },
+        {
+          "name": "10.9 Update Shift Assignment Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"assignment_status\": \"active\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-shift-assignments/{{shift_assignment_id}}/status", "host": ["{{base_url}}"], "path": ["api", "employee-shift-assignments", "{{shift_assignment_id}}", "status"] }
+          }
+        },
+        {
+          "name": "10.10 Delete Shift Assignment",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/employee-shift-assignments/{{shift_assignment_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-shift-assignments", "{{shift_assignment_id}}"] } }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:5000" },
+    { "key": "auth_token", "value": "" },
+    { "key": "company_id", "value": "1" },
+    { "key": "branch_id", "value": "1" },
+    { "key": "department_id", "value": "1" },
+    { "key": "designation_id", "value": "1" },
+    { "key": "employee_id", "value": "3" },
+    { "key": "employee_code", "value": "EMP-0003" },
+    { "key": "assignment_id", "value": "1" },
+    { "key": "emergency_contact_id", "value": "1" },
+    { "key": "bank_account_id", "value": "1" },
+    { "key": "document_id", "value": "1" },
+    { "key": "shift_id", "value": "1" },
+    { "key": "salary_history_id", "value": "1" },
+    { "key": "shift_assignment_id", "value": "1" }
+  ]
+}

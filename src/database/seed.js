@@ -22,6 +22,7 @@ import { seedStock } from './seeders/stock.seeder.js';
 import { seedPurchases } from './seeders/purchase.seeder.js';
 import { seedPOS } from './seeders/pos.seeder.js';
 import { seedBarcodeModule } from './seeders/barcode.seeder.js';
+import { seedEmployeeManagement } from './seeders/employeeManagement.seeder.js';
 
 const runSeeders = async () => {
   console.log('🌱 [SEEDER] Starting database seeding process...');
@@ -176,6 +177,13 @@ const runSeeders = async () => {
     const barcodeStats = await seedBarcodeModule();
     console.log(
       `✅ [SEEDER:BARCODE] ${barcodeStats.totalBarcodeTemplatesSeeded} barcode templates, ${barcodeStats.totalLabelTemplatesSeeded} label templates, ${barcodeStats.totalSettingsSeeded} settings, and ${barcodeStats.totalPrintJobsSeeded} print jobs seeded across ${barcodeStats.totalCompanies} company/companies.`
+    );
+
+    // Step 21: Employee Management (Departments & Designations)
+    console.log('\n--- 21. Seeding Employee Management Departments & Designations ---');
+    const empMgmtStats = await seedEmployeeManagement();
+    console.log(
+      `✅ [SEEDER:EMPLOYEE_MANAGEMENT] ${empMgmtStats.totalDepartmentsSeeded} departments and ${empMgmtStats.totalDesignationsSeeded} designations seeded across ${empMgmtStats.totalCompanies} company/companies.`
     );
 
     const elapsedMs = Date.now() - startTime;

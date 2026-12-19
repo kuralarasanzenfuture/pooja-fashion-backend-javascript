@@ -2,7 +2,7 @@ import * as userRepository from './user.repository.js';
 import * as companyRepository from '../companies/company.repository.js';
 import * as branchRepository from '../branches/branches/branch.repository.js';
 import * as roleRepository from '../roles/role.repository.js';
-import * as employeeRepository from '../employees/employee.repository.js';
+import * as employeeRepository from '../employeeManagement/employees/employee.repository.js';
 import { toUserDTO, toUserListDTO } from './user.mapper.js';
 import {
   hashPassword,
@@ -213,7 +213,7 @@ export const createUser = async (data, createdBy = null, currentUser = null) => 
 
   // 4. Verify employee exists and belongs to company if provided
   if (data.employee_id) {
-    const employee = await employeeRepository.findById(data.employee_id);
+    const employee = await employeeRepository.findEmployeeById(data.employee_id);
     if (!employee) {
       throw new NotFoundError(`Employee with ID ${data.employee_id} not found`);
     }
