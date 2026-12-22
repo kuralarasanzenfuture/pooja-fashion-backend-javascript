@@ -199,9 +199,15 @@ export const updateShift = async (id, data, client) => {
 export const isShiftReferenced = async (companyId, id, client) => {
   const res = await client.query(
     `
-      SELECT EXISTS (
-        SELECT 1 FROM employee_shift_assignments
-        WHERE company_id = $1 AND shift_id = $2
+      SELECT (
+        EXISTS (
+          SELECT 1 FROM employee_shift_assignments
+          WHERE company_id = $1 AND shift_id = $2
+        )
+        OR EXISTS (
+          SELECT 1 FROM employee_attendance
+          WHERE company_id = $1 AND shift_id = $2
+        )
       ) AS referenced
     `,
     [companyId, id]

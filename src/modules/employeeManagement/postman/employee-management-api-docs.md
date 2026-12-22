@@ -11,6 +11,8 @@ Complete reference for Pooja Fashion ERP Employee Management:
 8. **Employee Shifts** (`/api/employee-shifts`)
 9. **Employee Salary History** (`/api/employee-salary-history`)
 10. **Employee Shift Assignments** (`/api/employee-shift-assignments`)
+11. **Employee Daily Attendance** (`/api/employee-attendance`)
+12. **Employee Attendance Logs** (`/api/employee-attendance-logs`)
 
 All modules are also mounted under `/api/v1/*` and `/api/employee-management/*`.
 
@@ -45,3 +47,10 @@ All modules are also mounted under `/api/v1/*` and `/api/employee-management/*`.
 | `offer_letter` | Offer Letter |
 | `appointment_letter` | Appointment Letter |
 | `other` | Other Document |
+
+---
+
+## Attendance Rules & Shift Calculations
+- **Shift-Linked Metrics**: Attendance checks automatically compute `total_work_minutes` (with optional fixed `break_minutes` deduction via `deduct_break`), `late_minutes` beyond `shift.grace_minutes`, `early_departure_minutes`, and `overtime_minutes` in `Asia/Kolkata` timezone.
+- **Manual Leave / Holiday / Week-Off Entry**: `POST /api/employee-attendance/manual-entry` allows marking single employees, employee lists, or all active branch employees for single dates or date ranges (up to 31 days).
+- **Biometric / RFID Punch Rollup**: Recording `check_in` / `check_out` events via `POST /api/employee-attendance-logs` (`/punch` or `/sync` with idempotent `external_event_id`) automatically synchronizes daily attendance. Source values accept case-insensitive input (e.g., `RFID` -> `rfid`).

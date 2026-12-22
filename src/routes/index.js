@@ -92,6 +92,10 @@ import employeeManagementRoutes, {
   employeeShiftRoutes,
   employeeSalaryHistoryRoutes,
   employeeShiftAssignmentRoutes,
+  employeeAttendanceRoutes,
+  employeeAttendanceLogRoutes,
+  employeeDashboardRoutes,
+  attendanceReportsRoutes,
 } from '../modules/employeeManagement/employeeManagement.routes.js';
 import authRoutes from '../modules/auth/auth.routes.js';
 
@@ -207,6 +211,17 @@ router.use('/employee-salary-history', employeeSalaryHistoryRoutes);
 router.use('/employee_salary_history', employeeSalaryHistoryRoutes);
 router.use('/employee-shift-assignments', employeeShiftAssignmentRoutes);
 router.use('/employee_shift_assignments', employeeShiftAssignmentRoutes);
+router.use('/employee-attendance-logs', employeeAttendanceLogRoutes);
+router.use('/employee_attendance_logs', employeeAttendanceLogRoutes);
+router.use('/attendance-logs', employeeAttendanceLogRoutes);
+router.use('/employee-attendance', employeeAttendanceRoutes);
+router.use('/employee_attendance', employeeAttendanceRoutes);
+router.use('/attendance', employeeAttendanceRoutes);
+router.use('/employee-dashboard', employeeDashboardRoutes);
+router.use('/employee_dashboard', employeeDashboardRoutes);
+router.use('/attendance-reports', attendanceReportsRoutes);
+router.use('/attendance_reports', attendanceReportsRoutes);
+router.use('/employee-attendance-reports', attendanceReportsRoutes);
 router.use('/employee-management', employeeManagementRoutes);
 
 // v1 API aliases
@@ -278,6 +293,13 @@ router.use('/v1/employee-shifts', employeeShiftRoutes);
 router.use('/v1/shifts', employeeShiftRoutes);
 router.use('/v1/employee-salary-history', employeeSalaryHistoryRoutes);
 router.use('/v1/employee-shift-assignments', employeeShiftAssignmentRoutes);
+router.use('/v1/employee-attendance-logs', employeeAttendanceLogRoutes);
+router.use('/v1/attendance-logs', employeeAttendanceLogRoutes);
+router.use('/v1/employee-attendance', employeeAttendanceRoutes);
+router.use('/v1/attendance', employeeAttendanceRoutes);
+router.use('/v1/employee-dashboard', employeeDashboardRoutes);
+router.use('/v1/attendance-reports', attendanceReportsRoutes);
+router.use('/v1/employee-attendance-reports', attendanceReportsRoutes);
 router.use('/v1/employee-management', employeeManagementRoutes);
 
 export default router;

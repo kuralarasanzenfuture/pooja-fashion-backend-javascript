@@ -1,8 +1,8 @@
 # Employee Management Postman Pack
 
-This folder contains API documentation and a Postman v2.1 collection covering all 10 Employee Management modules (95 endpoints total):
+This folder contains API documentation and a Postman v2.1 collection covering all 12 Employee Management modules (115 endpoints total):
 
-- [employee-management.postman_collection.json](file:///c:/Users/zenfu/Desktop/pb/pooja-fashion-backend-javascript/src/modules/employeeManagement/postman/employee-management.postman_collection.json) — Complete Postman collection across Departments, Designations, Employees, Branch Assignments, Emergency Contacts, Bank Accounts, Documents, Shifts, Salary History, and Shift Assignments.
+- [employee-management.postman_collection.json](file:///c:/Users/zenfu/Desktop/pb/pooja-fashion-backend-javascript/src/modules/employeeManagement/postman/employee-management.postman_collection.json) — Complete Postman collection across Departments, Designations, Employees, Branch Assignments, Emergency Contacts, Bank Accounts, Documents, Shifts, Salary History, Shift Assignments, Attendance, and Attendance Logs.
 - [employee-management-api-docs.md](file:///c:/Users/zenfu/Desktop/pb/pooja-fashion-backend-javascript/src/modules/employeeManagement/postman/employee-management-api-docs.md) — Endpoint reference, payloads, validation rules, shift templates, salary breakdown rules, encryption details, and suggested document types.
 
 ## Quick Start

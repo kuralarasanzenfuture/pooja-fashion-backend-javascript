@@ -313,6 +313,14 @@ export const swaggerSpec = {
       name: 'Employee Management - Shift Assignments',
       description: 'Employee branch-wise work shift assignments with effective dates and active/inactive statuses',
     },
+    {
+      name: 'Employee Management - Attendance',
+      description: 'Daily employee attendance register with automatic shift-linked work, late, early departure, and overtime calculations',
+    },
+    {
+      name: 'Employee Management - Attendance Logs',
+      description: 'Biometric, RFID, manual, mobile, and web punch logs that automatically synchronize into daily attendance',
+    },
   ],
   paths: {
     '/health': {
@@ -8219,6 +8227,51 @@ export const swaggerSpec = {
         tags: ['Employee Management - Shift Assignments'],
         summary: 'Assign employee to a branch shift',
         responses: { 201: { description: 'Shift assignment created successfully' } },
+      },
+    },
+    '/employee-attendance': {
+      get: {
+        tags: ['Employee Management - Attendance'],
+        summary: 'List daily employee attendance records',
+        responses: { 200: { description: 'Attendance records fetched successfully' } },
+      },
+      post: {
+        tags: ['Employee Management - Attendance'],
+        summary: 'Record daily attendance with shift metrics',
+        responses: { 201: { description: 'Attendance saved successfully' } },
+      },
+    },
+    '/employee-attendance/daily': {
+      get: {
+        tags: ['Employee Management - Attendance'],
+        summary: 'Get daily attendance register and summary counts',
+        responses: { 200: { description: 'Daily attendance summary fetched successfully' } },
+      },
+    },
+    '/employee-attendance/manual-entry': {
+      post: {
+        tags: ['Employee Management - Attendance'],
+        summary: 'Manually mark leave, holiday, week-off, or absence',
+        responses: { 201: { description: 'Manual leave/holiday attendance saved successfully' } },
+      },
+    },
+    '/employee-attendance-logs': {
+      get: {
+        tags: ['Employee Management - Attendance Logs'],
+        summary: 'List attendance punch event logs',
+        responses: { 200: { description: 'Attendance logs fetched successfully' } },
+      },
+      post: {
+        tags: ['Employee Management - Attendance Logs'],
+        summary: 'Record an attendance punch log and sync daily attendance',
+        responses: { 201: { description: 'Attendance punch log recorded successfully' } },
+      },
+    },
+    '/employee-attendance-logs/sync': {
+      post: {
+        tags: ['Employee Management - Attendance Logs'],
+        summary: 'Idempotently sync batch biometric/RFID punch logs',
+        responses: { 201: { description: 'Device punch logs synced successfully' } },
       },
     },
   },

@@ -39,6 +39,8 @@ const {
   decryptSensitiveValue,
   extractLast4Digits,
   maskSensitiveNumber,
+  combineDateAndTimeInZone,
+  computeAttendanceMetrics,
 } = await import('../../src/modules/employeeManagement/shared/employeeManagement.utils.js');
 
 const { DEFAULT_DEPARTMENTS } = await import(
@@ -96,6 +98,8 @@ const {
   employeeShiftRoutes,
   employeeSalaryHistoryRoutes,
   employeeShiftAssignmentRoutes,
+  employeeAttendanceRoutes,
+  employeeAttendanceLogRoutes,
 } = await import('../../src/modules/employeeManagement/employeeManagement.routes.js');
 const { seedEmployeeManagement } = await import(
   '../../src/database/seeders/employeeManagement.seeder.js'
@@ -190,6 +194,31 @@ const { createShiftAssignmentSchema } = await import(
 );
 const shiftAssignmentService = await import(
   '../../src/modules/employeeManagement/employeeShiftAssignments/employeeShiftAssignment.service.js'
+);
+
+const { toAttendanceDTO } = await import(
+  '../../src/modules/employeeManagement/employeeAttendance/employeeAttendance.mapper.js'
+);
+const {
+  createAttendanceSchema,
+  manualLeaveHolidaySchema,
+} = await import(
+  '../../src/modules/employeeManagement/employeeAttendance/employeeAttendance.validation.js'
+);
+const attendanceService = await import(
+  '../../src/modules/employeeManagement/employeeAttendance/employeeAttendance.service.js'
+);
+
+const { toAttendanceLogDTO } = await import(
+  '../../src/modules/employeeManagement/employeeAttendanceLogs/employeeAttendanceLog.mapper.js'
+);
+const {
+  createAttendanceLogSchema,
+} = await import(
+  '../../src/modules/employeeManagement/employeeAttendanceLogs/employeeAttendanceLog.validation.js'
+);
+const attendanceLogService = await import(
+  '../../src/modules/employeeManagement/employeeAttendanceLogs/employeeAttendanceLog.service.js'
 );
 
 const buildMockPool = (handler) => {
@@ -624,7 +653,7 @@ describe('Employee Management (Departments & Employee Designations) Module Tests
       expect(typeof departmentController.getAll).toBe('function');
     });
 
-    it('should register static routes before parameterized :id routes across all 10 routers', () => {
+    it('should register static routes before parameterized :id routes across all 12 routers', () => {
       const checkOrder = (router, expectedStatic) => {
         const paths = router.stack.filter((l) => l.route).map((l) => l.route.path);
         const idIdx = paths.indexOf('/:id');
@@ -665,10 +694,25 @@ describe('Employee Management (Departments & Employee Designations) Module Tests
         '/employee/:employeeId',
         '/shift/:shiftId',
       ]);
+      checkOrder(employeeAttendanceRoutes, [
+        '/all',
+        '/stats',
+        '/daily',
+        '/employee/:employeeId',
+        '/bulk',
+        '/manual-entry',
+      ]);
+      checkOrder(employeeAttendanceLogRoutes, [
+        '/all',
+        '/stats',
+        '/employee/:employeeId',
+        '/punch',
+        '/sync',
+      ]);
       expect(employeeManagementRoutes).toBeDefined();
     });
 
-    it('should detect all 10 employee management module URLs and maintain 1:1 Postman route parity', () => {
+    it('should detect all 12 employee management module URLs and maintain 1:1 Postman route parity', () => {
       expect(detectApiContext({ method: 'GET', originalUrl: '/api/departments' }).module).toBe('DEPARTMENT');
       expect(detectApiContext({ method: 'GET', originalUrl: '/api/employee-designations' }).module).toBe(
         'EMPLOYEE_DESIGNATION'
@@ -701,6 +745,18 @@ describe('Employee Management (Departments & Employee Designations) Module Tests
       expect(
         detectApiContext({ method: 'GET', originalUrl: '/api/employee-shift-assignments' }).module
       ).toBe('EMPLOYEE_SHIFT_ASSIGNMENT');
+      expect(
+        detectApiContext({ method: 'GET', originalUrl: '/api/employee-attendance' }).module
+      ).toBe('EMPLOYEE_ATTENDANCE');
+      expect(
+        detectApiContext({ method: 'GET', originalUrl: '/api/attendance' }).module
+      ).toBe('EMPLOYEE_ATTENDANCE');
+      expect(
+        detectApiContext({ method: 'GET', originalUrl: '/api/employee-attendance-logs' }).module
+      ).toBe('EMPLOYEE_ATTENDANCE_LOG');
+      expect(
+        detectApiContext({ method: 'GET', originalUrl: '/api/attendance-logs' }).module
+      ).toBe('EMPLOYEE_ATTENDANCE_LOG');
       expect(detectApiContext({ method: 'GET', originalUrl: '/api/employee-management/departments' }).module).toBe(
         'EMPLOYEE_MANAGEMENT'
       );
@@ -738,6 +794,8 @@ describe('Employee Management (Departments & Employee Designations) Module Tests
         ['/api/employee-shifts', employeeShiftRoutes],
         ['/api/employee-salary-history', employeeSalaryHistoryRoutes],
         ['/api/employee-shift-assignments', employeeShiftAssignmentRoutes],
+        ['/api/employee-attendance', employeeAttendanceRoutes],
+        ['/api/employee-attendance-logs', employeeAttendanceLogRoutes],
       ];
 
       const missing = [];
@@ -806,6 +864,8 @@ describe('Employee Management (Departments & Employee Designations) Module Tests
         totalShiftsSeeded: 3,
         totalSalaryHistorySeeded: 5,
         totalShiftAssignmentsSeeded: 5,
+        totalAttendanceSeeded: 5,
+        totalAttendanceLogsSeeded: 5,
       });
       expect(releaseMock).toHaveBeenCalledTimes(1);
 
@@ -1510,6 +1570,393 @@ describe('Employee Management (Departments & Employee Designations) Module Tests
           { id: 2, company_id: 1, role: 'ADMIN' }
         )
       ).rejects.toThrow();
+
+      expect(client.release).toHaveBeenCalled();
+    });
+  });
+
+  describe('Employee Attendance & Attendance Logs Modules', () => {
+    it('should calculate shift work, late, early departure, and overtime minutes accurately', () => {
+      const generalShift = {
+        id: 3,
+        shift_code: 'GENERAL',
+        start_time: '09:30:00',
+        end_time: '18:30:00',
+        break_minutes: 60,
+        grace_minutes: 10,
+      };
+      const morningShift = {
+        id: 1,
+        shift_code: 'MORNING',
+        start_time: '09:00:00',
+        end_time: '17:00:00',
+        break_minutes: 30,
+        grace_minutes: 10,
+      };
+      const eveningShift = {
+        id: 2,
+        shift_code: 'EVENING',
+        start_time: '13:00:00',
+        end_time: '21:00:00',
+        break_minutes: 30,
+        grace_minutes: 10,
+      };
+
+      // Row 1: General 09:25 -> 18:30 => 485 min, 0 late
+      expect(
+        computeAttendanceMetrics({
+          attendanceDate: '2026-12-17',
+          firstCheckIn: combineDateAndTimeInZone('2026-12-17', '09:25'),
+          lastCheckOut: combineDateAndTimeInZone('2026-12-17', '18:30'),
+          shift: generalShift,
+        })
+      ).toEqual({
+        attendance_status: 'present',
+        total_work_minutes: 485,
+        late_minutes: 0,
+        overtime_minutes: 0,
+        early_departure_minutes: 0,
+      });
+
+      // Row 2: Morning 09:20 -> 17:00 => 430 min, 10 min late (beyond 10m grace)
+      expect(
+        computeAttendanceMetrics({
+          attendanceDate: '2026-12-17',
+          firstCheckIn: combineDateAndTimeInZone('2026-12-17', '09:20'),
+          lastCheckOut: combineDateAndTimeInZone('2026-12-17', '17:00'),
+          shift: morningShift,
+        })
+      ).toEqual({
+        attendance_status: 'late',
+        total_work_minutes: 430,
+        late_minutes: 10,
+        overtime_minutes: 0,
+        early_departure_minutes: 0,
+      });
+
+      // Row 3: Evening 12:55 -> 21:00 => 455 min, 0 late
+      expect(
+        computeAttendanceMetrics({
+          attendanceDate: '2026-12-17',
+          firstCheckIn: combineDateAndTimeInZone('2026-12-17', '12:55'),
+          lastCheckOut: combineDateAndTimeInZone('2026-12-17', '21:00'),
+          shift: eveningShift,
+        })
+      ).toEqual({
+        attendance_status: 'present',
+        total_work_minutes: 455,
+        late_minutes: 0,
+        overtime_minutes: 0,
+        early_departure_minutes: 0,
+      });
+
+      // Row 4: Morning 08:55 -> 17:00 without break deduction => 485 min
+      expect(
+        computeAttendanceMetrics({
+          attendanceDate: '2026-12-17',
+          firstCheckIn: combineDateAndTimeInZone('2026-12-17', '08:55'),
+          lastCheckOut: combineDateAndTimeInZone('2026-12-17', '17:00'),
+          shift: morningShift,
+          deductBreak: false,
+        })
+      ).toEqual({
+        attendance_status: 'present',
+        total_work_minutes: 485,
+        late_minutes: 0,
+        overtime_minutes: 0,
+        early_departure_minutes: 0,
+      });
+
+      // Early departure & Overtime scenarios on Morning shift (09:00-17:00, break 30)
+      expect(
+        computeAttendanceMetrics({
+          attendanceDate: '2026-12-18',
+          firstCheckIn: combineDateAndTimeInZone('2026-12-18', '09:00'),
+          lastCheckOut: combineDateAndTimeInZone('2026-12-18', '16:40'),
+          shift: morningShift,
+        })
+      ).toMatchObject({
+        attendance_status: 'present',
+        total_work_minutes: 430,
+        early_departure_minutes: 20,
+        overtime_minutes: 0,
+      });
+
+      expect(
+        computeAttendanceMetrics({
+          attendanceDate: '2026-12-18',
+          firstCheckIn: combineDateAndTimeInZone('2026-12-18', '08:55'),
+          lastCheckOut: combineDateAndTimeInZone('2026-12-18', '18:00'),
+          shift: morningShift,
+        })
+      ).toMatchObject({
+        attendance_status: 'present',
+        total_work_minutes: 515,
+        overtime_minutes: 60,
+        early_departure_minutes: 0,
+      });
+    });
+
+    it('should validate attendance schemas, normalize RFID source case, and map DTOs in Asia/Kolkata', () => {
+      const logParsed = createAttendanceLogSchema.safeParse({
+        employee_id: 3,
+        attendance_event: 'check_in',
+        event_time: '2026-12-17T12:55:00+05:30',
+        attendance_source: 'RFID',
+        device_name: 'Attendance Device 1',
+      });
+      expect(logParsed.success).toBe(true);
+      expect(logParsed.data.attendance_source).toBe('rfid');
+
+      expect(
+        createAttendanceLogSchema.safeParse({
+          employee_id: 3,
+          attendance_event: 'check_in',
+          latitude: 120,
+        }).success
+      ).toBe(false);
+
+      expect(
+        createAttendanceSchema.safeParse({
+          employee_id: 3,
+          attendance_date: '2026-12-17',
+          first_check_in: '2026-12-17T18:00:00+05:30',
+          last_check_out: '2026-12-17T09:00:00+05:30',
+        }).success
+      ).toBe(false);
+
+      expect(
+        manualLeaveHolidaySchema.safeParse({
+          employee_id: 3,
+          from_date: '2026-12-20',
+          to_date: '2026-12-18',
+          attendance_status: 'leave',
+        }).success
+      ).toBe(false);
+
+      const attDto = toAttendanceDTO({
+        id: '1',
+        company_id: '1',
+        branch_id: '1',
+        branch_code: 'PFS-HO',
+        branch_name: 'Main Branch',
+        employee_id: '3',
+        employee_code: 'EMP-0003',
+        employee_name: 'Karthikeyan R Subramanian',
+        attendance_date: '2026-12-17',
+        shift_id: '3',
+        shift_code: 'GENERAL',
+        shift_name: 'General Shift',
+        shift_start_time: '09:30:00',
+        shift_end_time: '18:30:00',
+        attendance_status: 'present',
+        first_check_in: '2026-12-17T09:25:00+05:30',
+        last_check_out: '2026-12-17T18:30:00+05:30',
+        total_work_minutes: 485,
+        overtime_minutes: 0,
+        late_minutes: 0,
+        early_departure_minutes: 0,
+      });
+      expect(attDto.check_in_time).toBe('09:25');
+      expect(attDto.check_out_time).toBe('18:30');
+      expect(attDto.total_work_minutes).toBe(485);
+
+      const logDto = toAttendanceLogDTO({
+        id: '5',
+        company_id: '1',
+        branch_id: '1',
+        employee_id: '4',
+        employee_code: 'EMP-0004',
+        attendance_event: 'check_in',
+        event_time: '2026-12-17T12:55:00+05:30',
+        attendance_source: 'rfid',
+        device_name: 'Attendance Device 1',
+      });
+      expect(logDto.event_date).toBe('2026-12-17');
+      expect(logDto.event_time_local).toBe('12:55');
+      expect(logDto.attendance_source).toBe('rfid');
+    });
+
+    it('should mark attendance with auto branch/shift resolution and sync punch logs transactionally', async () => {
+      let existingDaily = null;
+      const punchedLogs = [];
+
+      const { pool, client } = buildMockPool(async (sql) => {
+        const s = String(sql).trim();
+        if (s === 'BEGIN' || s === 'COMMIT' || s === 'ROLLBACK') return { rows: [], rowCount: 0 };
+        if (s.includes('FROM employees') && !s.includes('JOIN')) {
+          return {
+            rows: [
+              {
+                id: 4,
+                company_id: 1,
+                employee_code: 'EMP-0004',
+                first_name: 'Divya',
+                last_name: 'Natarajan',
+                employment_status: 'active',
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+        if (s.includes('FROM branches')) {
+          return { rows: [{ id: 1, company_id: 1, branch_code: 'PFS-HO', branch_name: 'Main Branch' }], rowCount: 1 };
+        }
+        if (s.includes('FROM employee_branch_assignments')) {
+          return { rows: [{ branch_id: 1 }], rowCount: 1 };
+        }
+        if (s.includes('FROM employee_shift_assignments esa')) {
+          return {
+            rows: [
+              {
+                id: 1,
+                company_id: 1,
+                shift_code: 'MORNING',
+                shift_name: 'Morning Shift',
+                start_time: '09:00:00',
+                end_time: '17:00:00',
+                break_minutes: 30,
+                grace_minutes: 10,
+                is_active: true,
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+        if (s.includes('FROM employee_shifts')) {
+          return {
+            rows: [
+              {
+                id: 1,
+                company_id: 1,
+                shift_code: 'MORNING',
+                shift_name: 'Morning Shift',
+                start_time: '09:00:00',
+                end_time: '17:00:00',
+                break_minutes: 30,
+                grace_minutes: 10,
+                is_active: true,
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+        if (s.includes('FROM employee_attendance_logs eal') && s.includes('eal.external_event_id')) {
+          return { rows: [], rowCount: 0 };
+        }
+        if (s.includes('MIN(event_time)')) {
+          return {
+            rows: [
+              {
+                first_check_in: '2026-12-17T09:20:00+05:30',
+                last_check_out: '2026-12-17T17:00:00+05:30',
+                log_count: 2,
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+        if (s.includes('INSERT INTO employee_attendance_logs')) {
+          const insertedLog = {
+            id: punchedLogs.length + 10,
+            company_id: 1,
+            branch_id: 1,
+            branch_code: 'PFS-HO',
+            branch_name: 'Main Branch',
+            employee_id: 4,
+            employee_code: 'EMP-0004',
+            employee_name: 'Divya Natarajan',
+            attendance_event: 'check_out',
+            event_time: '2026-12-17T17:00:00+05:30',
+            attendance_source: 'biometric',
+            device_name: 'Attendance Device 1',
+          };
+          punchedLogs.push(insertedLog);
+          return { rows: [{ id: insertedLog.id }], rowCount: 1 };
+        }
+        if (s.includes('FROM employee_attendance_logs eal') && s.includes('WHERE eal.id = $1')) {
+          return { rows: [punchedLogs[punchedLogs.length - 1]], rowCount: 1 };
+        }
+        if (s.includes('FROM employee_attendance ea') && s.includes('ea.attendance_date =')) {
+          return existingDaily ? { rows: [existingDaily], rowCount: 1 } : { rows: [], rowCount: 0 };
+        }
+        if (
+          s.includes('INSERT INTO employee_attendance') ||
+          s.includes('ON CONFLICT (company_id, employee_id, attendance_date)')
+        ) {
+          existingDaily = {
+            id: 55,
+            company_id: 1,
+            branch_id: 1,
+            branch_code: 'PFS-HO',
+            branch_name: 'Main Branch',
+            employee_id: 4,
+            employee_code: 'EMP-0004',
+            employee_name: 'Divya Natarajan',
+            attendance_date: '2026-12-17',
+            shift_id: 1,
+            shift_code: 'MORNING',
+            shift_name: 'Morning Shift',
+            shift_start_time: '09:00:00',
+            shift_end_time: '17:00:00',
+            attendance_status: 'late',
+            first_check_in: '2026-12-17T09:20:00+05:30',
+            last_check_out: '2026-12-17T17:00:00+05:30',
+            total_work_minutes: 430,
+            overtime_minutes: 0,
+            late_minutes: 10,
+            early_departure_minutes: 0,
+          };
+          return { rows: [existingDaily], rowCount: 1 };
+        }
+        if (s.includes('FROM employee_attendance ea') && s.includes('WHERE ea.id = $1')) {
+          return existingDaily ? { rows: [existingDaily], rowCount: 1 } : { rows: [], rowCount: 0 };
+        }
+        return { rows: [], rowCount: 0 };
+      });
+      activeMockPool = pool;
+
+      const createdAttendance = await attendanceService.createAttendance(
+        {
+          employee_id: 4,
+          attendance_date: '2026-12-17',
+          check_in_time: '09:20',
+          check_out_time: '17:00',
+        },
+        { id: 2, company_id: 1, role: 'ADMIN' }
+      );
+      expect(createdAttendance.attendance_status).toBe('late');
+      expect(createdAttendance.total_work_minutes).toBe(430);
+      expect(createdAttendance.late_minutes).toBe(10);
+
+      // Duplicate insert without upsert flag raises ConflictError
+      await expect(
+        attendanceService.createAttendance(
+          {
+            employee_id: 4,
+            attendance_date: '2026-12-17',
+            check_in_time: '09:20',
+            check_out_time: '17:00',
+            upsert: false,
+          },
+          { id: 2, company_id: 1, role: 'ADMIN' }
+        )
+      ).rejects.toThrow(ConflictError);
+
+      // Punch log creation automatically recalculates and returns daily_attendance rollup
+      const punchResult = await attendanceLogService.recordPunchLog(
+        {
+          employee_id: 4,
+          attendance_event: 'check_out',
+          event_time: '2026-12-17T17:00:00+05:30',
+          attendance_source: 'Biometric',
+          device_name: 'Attendance Device 1',
+        },
+        { id: 2, company_id: 1, role: 'ADMIN' }
+      );
+      expect(punchResult.attendance_source).toBe('biometric');
+      expect(punchResult.daily_attendance.total_work_minutes).toBe(430);
+      expect(punchResult.daily_attendance.late_minutes).toBe(10);
 
       expect(client.release).toHaveBeenCalled();
     });

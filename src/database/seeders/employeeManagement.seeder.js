@@ -78,6 +78,137 @@ const SAMPLE_SHIFT_ASSIGNMENTS = [
   { slot: 4, codes: ['EMP-005', 'EMP-0005'], shift_code: 'GENERAL', effective_from: '2026-05-01', assignment_status: 'active' },
 ];
 
+const SAMPLE_ATTENDANCE = [
+  {
+    slot: 0,
+    codes: ['EMP-001', 'EMP-0001'],
+    attendance_date: '2026-12-17',
+    shift_code: 'GENERAL',
+    attendance_status: 'present',
+    first_check_in: '2026-12-17T09:25:00+05:30',
+    last_check_out: '2026-12-17T18:30:00+05:30',
+    total_work_minutes: 485,
+    overtime_minutes: 0,
+    late_minutes: 0,
+    early_departure_minutes: 0,
+    remarks: 'On time for General shift',
+  },
+  {
+    slot: 1,
+    codes: ['EMP-002', 'EMP-0002'],
+    attendance_date: '2026-12-17',
+    shift_code: 'MORNING',
+    attendance_status: 'late',
+    first_check_in: '2026-12-17T09:20:00+05:30',
+    last_check_out: '2026-12-17T17:00:00+05:30',
+    total_work_minutes: 430,
+    overtime_minutes: 0,
+    late_minutes: 10,
+    early_departure_minutes: 0,
+    remarks: 'Arrived 20 min after Morning shift start (10 min past grace)',
+  },
+  {
+    slot: 2,
+    codes: ['EMP-003', 'EMP-0003'],
+    attendance_date: '2026-12-17',
+    shift_code: 'EVENING',
+    attendance_status: 'present',
+    first_check_in: '2026-12-17T12:55:00+05:30',
+    last_check_out: '2026-12-17T21:00:00+05:30',
+    total_work_minutes: 455,
+    overtime_minutes: 0,
+    late_minutes: 0,
+    early_departure_minutes: 0,
+    remarks: 'On time for Evening shift',
+  },
+  {
+    slot: 3,
+    codes: ['EMP-004', 'EMP-0004'],
+    attendance_date: '2026-12-17',
+    shift_code: 'MORNING',
+    attendance_status: 'present',
+    first_check_in: '2026-12-17T08:55:00+05:30',
+    last_check_out: '2026-12-17T17:00:00+05:30',
+    total_work_minutes: 485,
+    overtime_minutes: 0,
+    late_minutes: 0,
+    early_departure_minutes: 0,
+    remarks: 'Early arrival on Morning shift',
+  },
+  {
+    slot: 4,
+    codes: ['EMP-005', 'EMP-0005'],
+    attendance_date: '2026-12-17',
+    shift_code: 'GENERAL',
+    attendance_status: 'absent',
+    first_check_in: null,
+    last_check_out: null,
+    total_work_minutes: 0,
+    overtime_minutes: 0,
+    late_minutes: 0,
+    early_departure_minutes: 0,
+    remarks: 'Unplanned absence',
+  },
+];
+
+const SAMPLE_ATTENDANCE_LOGS = [
+  {
+    slot: 0,
+    codes: ['EMP-001', 'EMP-0001'],
+    attendance_event: 'check_in',
+    event_time: '2026-12-17T09:25:00+05:30',
+    attendance_source: 'manual',
+    device_name: 'Admin PC',
+    device_identifier: 'ADMIN-PC-01',
+    external_event_id: 'SEED-LOG-001',
+    remarks: 'Manual check-in from Admin PC',
+  },
+  {
+    slot: 0,
+    codes: ['EMP-001', 'EMP-0001'],
+    attendance_event: 'check_out',
+    event_time: '2026-12-17T18:30:00+05:30',
+    attendance_source: 'manual',
+    device_name: 'Admin PC',
+    device_identifier: 'ADMIN-PC-01',
+    external_event_id: 'SEED-LOG-002',
+    remarks: 'Manual check-out from Admin PC',
+  },
+  {
+    slot: 1,
+    codes: ['EMP-002', 'EMP-0002'],
+    attendance_event: 'check_in',
+    event_time: '2026-12-17T09:20:00+05:30',
+    attendance_source: 'biometric',
+    device_name: 'Attendance Device 1',
+    device_identifier: 'BIO-MAIN-01',
+    external_event_id: 'SEED-LOG-003',
+    remarks: 'Biometric gate punch',
+  },
+  {
+    slot: 1,
+    codes: ['EMP-002', 'EMP-0002'],
+    attendance_event: 'check_out',
+    event_time: '2026-12-17T17:00:00+05:30',
+    attendance_source: 'biometric',
+    device_name: 'Attendance Device 1',
+    device_identifier: 'BIO-MAIN-01',
+    external_event_id: 'SEED-LOG-004',
+    remarks: 'Biometric gate check-out',
+  },
+  {
+    slot: 2,
+    codes: ['EMP-003', 'EMP-0003'],
+    attendance_event: 'check_in',
+    event_time: '2026-12-17T12:55:00+05:30',
+    attendance_source: 'rfid',
+    device_name: 'Attendance Device 1',
+    device_identifier: 'RFID-MAIN-01',
+    external_event_id: 'SEED-LOG-005',
+    remarks: 'RFID card tap at main entrance',
+  },
+];
+
 const SAMPLE_EMPLOYEES = [
   {
     employee_code: 'EMP-0003',
@@ -438,6 +569,8 @@ export const seedEmployeeManagement = async (optionsOrPool = null) => {
   let totalShiftsSeeded = 0;
   let totalSalaryHistorySeeded = 0;
   let totalShiftAssignmentsSeeded = 0;
+  let totalAttendanceSeeded = 0;
+  let totalAttendanceLogsSeeded = 0;
 
   try {
     await client.query('BEGIN');
@@ -928,11 +1061,103 @@ export const seedEmployeeManagement = async (optionsOrPool = null) => {
           }
         }
       }
+
+      // 7. Seed Employee Daily Attendance
+      if (primaryBranchId) {
+        for (const attDef of SAMPLE_ATTENDANCE) {
+          const empId = resolveSampleEmployeeId(attDef.slot, attDef.codes);
+          const shiftId = shiftIdByCode.get(attDef.shift_code) ?? null;
+          if (!empId) continue;
+
+          const existingAttRes = await client.query(
+            `
+              SELECT id FROM employee_attendance
+              WHERE company_id = $1 AND employee_id = $2 AND attendance_date = $3::date
+              LIMIT 1
+            `,
+            [cId, empId, attDef.attendance_date]
+          );
+          if (existingAttRes.rowCount === 0) {
+            await client.query(
+              `
+                INSERT INTO employee_attendance (
+                  company_id, branch_id, employee_id, attendance_date, shift_id,
+                  attendance_status, first_check_in, last_check_out,
+                  total_work_minutes, overtime_minutes, late_minutes, early_departure_minutes,
+                  remarks, marked_by
+                )
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+              `,
+              [
+                cId,
+                primaryBranchId,
+                empId,
+                attDef.attendance_date,
+                shiftId,
+                attDef.attendance_status,
+                attDef.first_check_in,
+                attDef.last_check_out,
+                attDef.total_work_minutes,
+                attDef.overtime_minutes,
+                attDef.late_minutes,
+                attDef.early_departure_minutes,
+                attDef.remarks,
+                actorId,
+              ]
+            );
+            totalAttendanceSeeded++;
+          }
+        }
+
+        // 8. Seed Employee Attendance Logs
+        for (const logDef of SAMPLE_ATTENDANCE_LOGS) {
+          const empId = resolveSampleEmployeeId(logDef.slot, logDef.codes);
+          if (!empId) continue;
+
+          const existingLogRes = await client.query(
+            `
+              SELECT id FROM employee_attendance_logs
+              WHERE company_id = $1
+                AND attendance_source = $2
+                AND external_event_id = $3
+              LIMIT 1
+            `,
+            [cId, logDef.attendance_source, logDef.external_event_id]
+          );
+          if (existingLogRes.rowCount === 0) {
+            await client.query(
+              `
+                INSERT INTO employee_attendance_logs (
+                  company_id, branch_id, employee_id,
+                  attendance_event, event_time, attendance_source,
+                  device_name, device_identifier, external_event_id,
+                  remarks, recorded_by
+                )
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+              `,
+              [
+                cId,
+                primaryBranchId,
+                empId,
+                logDef.attendance_event,
+                logDef.event_time,
+                logDef.attendance_source,
+                logDef.device_name,
+                logDef.device_identifier,
+                logDef.external_event_id,
+                logDef.remarks,
+                actorId,
+              ]
+            );
+            totalAttendanceLogsSeeded++;
+          }
+        }
+      }
     }
 
     await client.query('COMMIT');
     console.log(
-      `\n🎉 [SEEDER:EMPLOYEE_MANAGEMENT] Completed (${totalDepartmentsSeeded} departments, ${totalDesignationsSeeded} designations, ${totalEmployeesSeeded} employees, ${totalBranchAssignmentsSeeded} branch assignments, ${totalEmergencyContactsSeeded} emergency contacts, ${totalBankAccountsSeeded} bank accounts, ${totalDocumentsSeeded} documents, ${totalShiftsSeeded} shifts, ${totalSalaryHistorySeeded} salary history rows, ${totalShiftAssignmentsSeeded} shift assignments across ${targetCompanies.length} company/companies)`
+      `\n🎉 [SEEDER:EMPLOYEE_MANAGEMENT] Completed (${totalDepartmentsSeeded} departments, ${totalDesignationsSeeded} designations, ${totalEmployeesSeeded} employees, ${totalBranchAssignmentsSeeded} branch assignments, ${totalEmergencyContactsSeeded} emergency contacts, ${totalBankAccountsSeeded} bank accounts, ${totalDocumentsSeeded} documents, ${totalShiftsSeeded} shifts, ${totalSalaryHistorySeeded} salary history rows, ${totalShiftAssignmentsSeeded} shift assignments, ${totalAttendanceSeeded} attendance rows, ${totalAttendanceLogsSeeded} attendance logs across ${targetCompanies.length} company/companies)`
     );
 
     return {
@@ -947,6 +1172,8 @@ export const seedEmployeeManagement = async (optionsOrPool = null) => {
       totalShiftsSeeded,
       totalSalaryHistorySeeded,
       totalShiftAssignmentsSeeded,
+      totalAttendanceSeeded,
+      totalAttendanceLogsSeeded,
     };
   } catch (err) {
     await client.query('ROLLBACK');

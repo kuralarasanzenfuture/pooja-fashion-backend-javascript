@@ -423,6 +423,8 @@ export const isEmployeeReferenced = async (companyId, id, client) => {
         OR EXISTS (SELECT 1 FROM employee_documents WHERE company_id = $1 AND employee_id = $2)
         OR EXISTS (SELECT 1 FROM employee_salary_history WHERE company_id = $1 AND employee_id = $2)
         OR EXISTS (SELECT 1 FROM employee_shift_assignments WHERE company_id = $1 AND employee_id = $2)
+        OR EXISTS (SELECT 1 FROM employee_attendance WHERE company_id = $1 AND employee_id = $2)
+        OR EXISTS (SELECT 1 FROM employee_attendance_logs WHERE company_id = $1 AND employee_id = $2)
       ) AS referenced
     `,
     [companyId, id]

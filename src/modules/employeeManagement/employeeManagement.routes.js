@@ -9,6 +9,10 @@ import employeeDocumentRoutes from './employeeDocuments/employeeDocument.routes.
 import employeeShiftRoutes from './employeeShifts/employeeShift.routes.js';
 import employeeSalaryHistoryRoutes from './employeeSalaryHistory/employeeSalaryHistory.routes.js';
 import employeeShiftAssignmentRoutes from './employeeShiftAssignments/employeeShiftAssignment.routes.js';
+import employeeAttendanceRoutes from './employeeAttendance/employeeAttendance.routes.js';
+import employeeAttendanceLogRoutes from './employeeAttendanceLogs/employeeAttendanceLog.routes.js';
+import employeeDashboardRoutes from './employeeDashboard/employeeDashboard.routes.js';
+import attendanceReportsRoutes from './attendanceReports/attendanceReports.routes.js';
 
 const router = Router();
 
@@ -38,6 +42,16 @@ router.use('/salary-history', employeeSalaryHistoryRoutes);
 router.use('/employee-shift-assignments', employeeShiftAssignmentRoutes);
 router.use('/employee_shift_assignments', employeeShiftAssignmentRoutes);
 router.use('/shift-assignments', employeeShiftAssignmentRoutes);
+router.use('/employee-attendance-logs', employeeAttendanceLogRoutes);
+router.use('/employee_attendance_logs', employeeAttendanceLogRoutes);
+router.use('/attendance-logs', employeeAttendanceLogRoutes);
+router.use('/employee-attendance', employeeAttendanceRoutes);
+router.use('/employee_attendance', employeeAttendanceRoutes);
+router.use('/attendance', employeeAttendanceRoutes);
+router.use('/employee-dashboard', employeeDashboardRoutes);
+router.use('/dashboard', employeeDashboardRoutes);
+router.use('/attendance-reports', attendanceReportsRoutes);
+router.use('/employee-attendance-reports', attendanceReportsRoutes);
 
 export {
   departmentRoutes,
@@ -50,6 +64,10 @@ export {
   employeeShiftRoutes,
   employeeSalaryHistoryRoutes,
   employeeShiftAssignmentRoutes,
+  employeeAttendanceRoutes,
+  employeeAttendanceLogRoutes,
+  employeeDashboardRoutes,
+  attendanceReportsRoutes,
 };
 
 export default router;

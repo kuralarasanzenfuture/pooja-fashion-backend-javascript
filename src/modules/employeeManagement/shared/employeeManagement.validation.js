@@ -132,6 +132,67 @@ export const optionalTimeSchema = z.preprocess(
     .optional()
 );
 
+const isValidFlexibleTimestamp = (val) => {
+  if (val === null || val === undefined) return true;
+  if (val instanceof Date) return !Number.isNaN(val.getTime());
+  if (typeof val !== 'string') return false;
+  let str = val.trim();
+  if (!str) return false;
+  if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(str)) {
+    str = str.replace(/\s+/, 'T');
+  }
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(str)) {
+    str = `${str}:00`;
+  } else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(Z|[+-]\d{2}:?\d{2})$/i.test(str)) {
+    str = str.replace(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(Z|[+-]\d{2}:?\d{2})$/i, '$1:00$2');
+  }
+  const candidate = /(Z|[+-]\d{2}:?\d{2})$/i.test(str) ? str : `${str}+05:30`;
+  return !Number.isNaN(new Date(candidate).getTime());
+};
+
+export const optionalTimestampSchema = z.preprocess(
+  (val) => {
+    if (val === undefined) return undefined;
+    if (val === null) return null;
+    if (val instanceof Date) return val;
+    const trimmed = String(val).trim();
+    return trimmed === '' ? null : trimmed;
+  },
+  z
+    .union([z.string(), z.date()])
+    .refine(isValidFlexibleTimestamp, 'Invalid timestamp format')
+    .nullable()
+    .optional()
+);
+
+export const optionalLatitudeSchema = z.preprocess(
+  (val) => {
+    if (val === undefined) return undefined;
+    if (val === null || val === '') return null;
+    return Number(val);
+  },
+  z
+    .number({ invalid_type_error: 'Latitude must be a number' })
+    .min(-90, 'Latitude must be between -90 and 90')
+    .max(90, 'Latitude must be between -90 and 90')
+    .nullable()
+    .optional()
+);
+
+export const optionalLongitudeSchema = z.preprocess(
+  (val) => {
+    if (val === undefined) return undefined;
+    if (val === null || val === '') return null;
+    return Number(val);
+  },
+  z
+    .number({ invalid_type_error: 'Longitude must be a number' })
+    .min(-180, 'Longitude must be between -180 and 180')
+    .max(180, 'Longitude must be between -180 and 180')
+    .nullable()
+    .optional()
+);
+
 export const stripEmptyQueryValues = (obj = {}) => {
   const out = {};
   for (const [k, v] of Object.entries(obj)) {

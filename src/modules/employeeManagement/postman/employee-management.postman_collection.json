@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "pooja-fashion-employee-management-v2",
     "name": "Pooja Fashion - Employee Management Complete API",
-    "description": "Complete Postman v2.1 collection covering all 95 routes across Departments, Designations, Employees, Branch Assignments, Emergency Contacts, Bank Accounts, Documents, Shifts, Salary History, and Shift Assignments.",
+    "description": "Complete Postman v2.1 collection covering all 115 routes across Departments, Designations, Employees, Branch Assignments, Emergency Contacts, Bank Accounts, Documents, Shifts, Salary History, Shift Assignments, Employee Attendance, and Attendance Logs.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -640,6 +640,133 @@
           "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/employee-shift-assignments/{{shift_assignment_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-shift-assignments", "{{shift_assignment_id}}"] } }
         }
       ]
+    },
+    {
+      "name": "11. Employee Daily Attendance",
+      "item": [
+        {
+          "name": "11.1 Mark Daily Attendance",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json()?.data; if (d?.id) pm.collectionVariables.set('attendance_id', String(d.id));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"employee_id\": {{employee_id}},\n  \"branch_id\": {{branch_id}},\n  \"attendance_date\": \"2026-12-18\",\n  \"check_in_time\": \"09:20\",\n  \"check_out_time\": \"17:30\",\n  \"remarks\": \"Regular shift attendance\",\n  \"upsert\": true\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-attendance", "host": ["{{base_url}}"], "path": ["api", "employee-attendance"] }
+          }
+        },
+        {
+          "name": "11.2 Bulk Mark Attendance",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"upsert\": true,\n  \"records\": [\n    {\n      \"employee_id\": {{employee_id}},\n      \"attendance_date\": \"2026-12-19\",\n      \"check_in_time\": \"09:25\",\n      \"check_out_time\": \"18:30\"\n    }\n  ]\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-attendance/bulk", "host": ["{{base_url}}"], "path": ["api", "employee-attendance", "bulk"] }
+          }
+        },
+        {
+          "name": "11.3 Manual Leave / Holiday Entry",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"employee_id\": {{employee_id}},\n  \"branch_id\": {{branch_id}},\n  \"attendance_date\": \"2026-12-25\",\n  \"attendance_status\": \"holiday\",\n  \"remarks\": \"Christmas public holiday\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-attendance/manual-entry", "host": ["{{base_url}}"], "path": ["api", "employee-attendance", "manual-entry"] }
+          }
+        },
+        {
+          "name": "11.4 List Attendance (Paginated)",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-attendance?company_id={{company_id}}&attendance_date=2026-12-17", "host": ["{{base_url}}"], "path": ["api", "employee-attendance"] } }
+        },
+        {
+          "name": "11.5 Get All Attendance Records",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-attendance/all?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-attendance", "all"] } }
+        },
+        {
+          "name": "11.6 Get Attendance Stats",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-attendance/stats?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-attendance", "stats"] } }
+        },
+        {
+          "name": "11.7 Get Daily Attendance Summary",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-attendance/daily?company_id={{company_id}}&attendance_date=2026-12-17", "host": ["{{base_url}}"], "path": ["api", "employee-attendance", "daily"] } }
+        },
+        {
+          "name": "11.8 Get Attendance by Employee",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-attendance/employee/{{employee_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-attendance", "employee", "{{employee_id}}"] } }
+        },
+        {
+          "name": "11.9 Get Attendance by ID",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-attendance/{{attendance_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-attendance", "{{attendance_id}}"] } }
+        },
+        {
+          "name": "11.10 Update Attendance",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"check_out_time\": \"19:00\",\n  \"remarks\": \"Stayed 30 minutes overtime\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-attendance/{{attendance_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-attendance", "{{attendance_id}}"] }
+          }
+        },
+        {
+          "name": "11.11 Delete Attendance",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/employee-attendance/{{attendance_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-attendance", "{{attendance_id}}"] } }
+        }
+      ]
+    },
+    {
+      "name": "12. Employee Attendance Logs",
+      "item": [
+        {
+          "name": "12.1 Record Attendance Punch Log",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json()?.data; if (d?.id) pm.collectionVariables.set('attendance_log_id', String(d.id));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"employee_id\": {{employee_id}},\n  \"branch_id\": {{branch_id}},\n  \"attendance_event\": \"check_in\",\n  \"event_time\": \"2026-12-20T09:20:00+05:30\",\n  \"attendance_source\": \"biometric\",\n  \"device_name\": \"Attendance Device 1\",\n  \"device_identifier\": \"BIO-MAIN-01\",\n  \"external_event_id\": \"DEV-20261220-001\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-attendance-logs", "host": ["{{base_url}}"], "path": ["api", "employee-attendance-logs"] }
+          }
+        },
+        {
+          "name": "12.2 Quick Punch (Check-In / Check-Out)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"employee_id\": {{employee_id}},\n  \"attendance_event\": \"check_out\",\n  \"event_time\": \"2026-12-20T18:30:00+05:30\",\n  \"attendance_source\": \"RFID\",\n  \"device_name\": \"Attendance Device 1\"\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-attendance-logs/punch", "host": ["{{base_url}}"], "path": ["api", "employee-attendance-logs", "punch"] }
+          }
+        },
+        {
+          "name": "12.3 Sync Device Batch Logs",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"skip_duplicates\": true,\n  \"logs\": [\n    {\n      \"employee_id\": {{employee_id}},\n      \"branch_id\": {{branch_id}},\n      \"attendance_event\": \"check_in\",\n      \"event_time\": \"2026-12-21T09:25:00+05:30\",\n      \"attendance_source\": \"biometric\",\n      \"device_name\": \"Attendance Device 1\",\n      \"external_event_id\": \"SYNC-20261221-01\"\n    }\n  ]\n}" },
+            "url": { "raw": "{{base_url}}/api/employee-attendance-logs/sync", "host": ["{{base_url}}"], "path": ["api", "employee-attendance-logs", "sync"] }
+          }
+        },
+        {
+          "name": "12.4 List Attendance Logs (Paginated)",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-attendance-logs?company_id={{company_id}}&from_date=2026-12-17", "host": ["{{base_url}}"], "path": ["api", "employee-attendance-logs"] } }
+        },
+        {
+          "name": "12.5 Get All Attendance Logs",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-attendance-logs/all?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-attendance-logs", "all"] } }
+        },
+        {
+          "name": "12.6 Get Attendance Log Stats",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-attendance-logs/stats?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-attendance-logs", "stats"] } }
+        },
+        {
+          "name": "12.7 Get Attendance Logs by Employee",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-attendance-logs/employee/{{employee_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-attendance-logs", "employee", "{{employee_id}}"] } }
+        },
+        {
+          "name": "12.8 Get Attendance Log by ID",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/employee-attendance-logs/{{attendance_log_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-attendance-logs", "{{attendance_log_id}}"] } }
+        },
+        {
+          "name": "12.9 Delete Attendance Log",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/employee-attendance-logs/{{attendance_log_id}}", "host": ["{{base_url}}"], "path": ["api", "employee-attendance-logs", "{{attendance_log_id}}"] } }
+        }
+      ]
     }
   ],
   "variable": [
@@ -657,6 +784,8 @@
     { "key": "document_id", "value": "1" },
     { "key": "shift_id", "value": "1" },
     { "key": "salary_history_id", "value": "1" },
-    { "key": "shift_assignment_id", "value": "1" }
+    { "key": "shift_assignment_id", "value": "1" },
+    { "key": "attendance_id", "value": "1" },
+    { "key": "attendance_log_id", "value": "1" }
   ]
 }
