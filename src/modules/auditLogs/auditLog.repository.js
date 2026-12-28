@@ -144,6 +144,7 @@ export const findAll = async ({
   branchId = null,
   userId = null,
   action = null,
+  category = 'all',
   module = null,
   entityType = null,
   entityId = null,
@@ -155,69 +156,99 @@ export const findAll = async ({
   sortOrder = 'DESC',
 } = {}) => {
   const pool = getPool();
-  const conditions = [];
-  const values = [];
+  const baseConditions = [];
+  const baseValues = [];
   let paramIndex = 1;
 
   if (companyId !== null && companyId !== undefined) {
-    conditions.push(`al.company_id = $${paramIndex++}`);
-    values.push(companyId);
+    baseConditions.push(`al.company_id = $${paramIndex++}`);
+    baseValues.push(companyId);
   }
 
   if (branchId !== null && branchId !== undefined) {
-    conditions.push(`al.branch_id = $${paramIndex++}`);
-    values.push(branchId);
+    baseConditions.push(`al.branch_id = $${paramIndex++}`);
+    baseValues.push(branchId);
   }
 
   if (userId !== null && userId !== undefined) {
-    conditions.push(`al.user_id = $${paramIndex++}`);
-    values.push(userId);
-  }
-
-  if (action) {
-    conditions.push(`al.action = $${paramIndex++}`);
-    values.push(String(action).toUpperCase());
-  }
-
-  if (module) {
-    conditions.push(`LOWER(al.module) = LOWER($${paramIndex++})`);
-    values.push(module);
-  }
-
-  if (entityType) {
-    conditions.push(`LOWER(al.entity_type) = LOWER($${paramIndex++})`);
-    values.push(entityType);
-  }
-
-  if (entityId !== null && entityId !== undefined) {
-    conditions.push(`al.entity_id = $${paramIndex++}`);
-    values.push(entityId);
-  }
-
-  if (status) {
-    conditions.push(`al.status = $${paramIndex++}`);
-    values.push(String(status).toLowerCase());
+    baseConditions.push(`al.user_id = $${paramIndex++}`);
+    baseValues.push(userId);
   }
 
   if (startDate) {
-    conditions.push(`al.created_at >= $${paramIndex++}`);
-    values.push(startDate);
+    const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(String(startDate));
+    baseConditions.push(
+      isDateOnly ? `al.created_at >= $${paramIndex++}::date` : `al.created_at >= $${paramIndex++}`
+    );
+    baseValues.push(startDate);
   }
 
   if (endDate) {
-    conditions.push(`al.created_at <= $${paramIndex++}`);
-    values.push(endDate);
+    const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(String(endDate));
+    baseConditions.push(
+      isDateOnly
+        ? `al.created_at < ($${paramIndex++}::date + INTERVAL '1 day')`
+        : `al.created_at <= $${paramIndex++}`
+    );
+    baseValues.push(endDate);
+  }
+
+  const listConditions = [...baseConditions];
+  const listValues = [...baseValues];
+  let listIdx = paramIndex;
+
+  if (action) {
+    listConditions.push(`al.action = $${listIdx++}`);
+    listValues.push(String(action).toUpperCase());
+  } else if (category === 'security') {
+    listConditions.push(
+      `al.action IN ('LOGIN', 'LOGOUT', 'LOGIN_FAILED', 'PASSWORD_CHANGE', 'PASSWORD_RESET', 'ACTIVATE', 'DEACTIVATE')`
+    );
+  } else if (category === 'mutations') {
+    listConditions.push(
+      `al.action IN ('CREATE', 'UPDATE', 'DELETE', 'RESTORE', 'APPROVE', 'REJECT', 'SUBMIT', 'CANCEL')`
+    );
+  }
+
+  if (module) {
+    listConditions.push(`LOWER(al.module) = LOWER($${listIdx++})`);
+    listValues.push(module);
+  }
+
+  if (entityType) {
+    listConditions.push(`LOWER(al.entity_type) = LOWER($${listIdx++})`);
+    listValues.push(entityType);
+  }
+
+  if (entityId !== null && entityId !== undefined) {
+    listConditions.push(`al.entity_id = $${listIdx++}`);
+    listValues.push(entityId);
+  }
+
+  if (status) {
+    listConditions.push(`al.status = $${listIdx++}`);
+    listValues.push(String(status).toLowerCase());
   }
 
   if (search) {
-    conditions.push(
-      `(al.entity_name ILIKE $${paramIndex} OR al.description ILIKE $${paramIndex} OR al.module ILIKE $${paramIndex} OR al.request_url ILIKE $${paramIndex} OR al.request_id ILIKE $${paramIndex})`
-    );
-    values.push(`%${search}%`);
-    paramIndex++;
+    listConditions.push(`(
+      COALESCE(al.entity_name, '') ILIKE $${listIdx}
+      OR COALESCE(al.description, '') ILIKE $${listIdx}
+      OR COALESCE(al.module, '') ILIKE $${listIdx}
+      OR COALESCE(al.entity_type, '') ILIKE $${listIdx}
+      OR COALESCE(al.request_url, '') ILIKE $${listIdx}
+      OR COALESCE(al.request_id, '') ILIKE $${listIdx}
+      OR COALESCE(u.username, '') ILIKE $${listIdx}
+      OR COALESCE(u.email, '') ILIKE $${listIdx}
+      OR COALESCE(HOST(al.ip_address), '') ILIKE $${listIdx}
+      OR COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', e.first_name, e.middle_name, e.last_name)), ''), '') ILIKE $${listIdx}
+    )`);
+    listValues.push(`%${search}%`);
+    listIdx++;
   }
 
-  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const baseWhere = baseConditions.length > 0 ? `WHERE ${baseConditions.join(' AND ')}` : '';
+  const listWhere = listConditions.length > 0 ? `WHERE ${listConditions.join(' AND ')}` : '';
 
   const allowedSortColumns = {
     id: 'al.id',
@@ -230,38 +261,89 @@ export const findAll = async ({
   };
 
   const orderColumn = allowedSortColumns[sortBy] || 'al.created_at';
-  const direction = sortOrder.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+  const direction = String(sortOrder).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+
+  const summaryQuery = `
+    SELECT
+      COUNT(*)::int AS total_logs,
+      COUNT(*) FILTER (WHERE al.status = 'success')::int AS success_count,
+      COUNT(*) FILTER (WHERE al.status = 'failed')::int AS failed_count,
+      COUNT(*) FILTER (WHERE al.action = 'CREATE')::int AS create_count,
+      COUNT(*) FILTER (WHERE al.action = 'UPDATE')::int AS update_count,
+      COUNT(*) FILTER (WHERE al.action = 'DELETE')::int AS delete_count,
+      COUNT(*) FILTER (WHERE al.action IN ('LOGIN', 'LOGOUT', 'LOGIN_FAILED', 'PASSWORD_CHANGE', 'PASSWORD_RESET', 'ACTIVATE', 'DEACTIVATE'))::int AS security_count,
+      COUNT(DISTINCT al.user_id) FILTER (WHERE al.user_id IS NOT NULL)::int AS unique_users_count,
+      COUNT(DISTINCT al.module)::int AS modules_count
+    FROM audit_logs al
+    ${baseWhere}
+  `;
+
+  const facetsQuery = `
+    SELECT
+      ARRAY(SELECT DISTINCT al.module FROM audit_logs al ${baseWhere} ORDER BY al.module ASC) AS modules,
+      ARRAY(SELECT DISTINCT al.entity_type FROM audit_logs al ${baseWhere} ORDER BY al.entity_type ASC) AS entity_types,
+      ARRAY(SELECT DISTINCT al.action FROM audit_logs al ${baseWhere} ORDER BY al.action ASC) AS actions
+  `;
 
   const countQuery = `
-    SELECT COUNT(*) AS total
+    SELECT COUNT(*)::int AS total
     FROM audit_logs al
-    ${whereClause}
+    LEFT JOIN users u ON u.id = al.user_id
+    LEFT JOIN employees e ON e.id = COALESCE(al.employee_id, u.employee_id)
+    ${listWhere}
   `;
 
   const dataQuery = `
     SELECT 
       al.*,
+      COALESCE(HOST(al.ip_address), al.ip_address::text) AS ip_address,
       c.company_name,
       c.company_code,
       b.branch_name,
       b.branch_code,
-      u.email AS user_email
+      u.username,
+      u.email AS user_email,
+      r.role_code,
+      r.role_name,
+      COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', e.first_name, e.middle_name, e.last_name)), ''), u.username) AS actor_name,
+      (SELECT COUNT(*)::int FROM audit_log_changes alc WHERE alc.audit_log_id = al.id) AS changes_count
     FROM audit_logs al
     LEFT JOIN companies c ON c.id = al.company_id
     LEFT JOIN branches b ON b.id = al.branch_id
     LEFT JOIN users u ON u.id = al.user_id
-    ${whereClause}
-    ORDER BY ${orderColumn} ${direction}
-    LIMIT $${paramIndex++} OFFSET $${paramIndex++}
+    LEFT JOIN roles r ON r.id = u.role_id
+    LEFT JOIN employees e ON e.id = COALESCE(al.employee_id, u.employee_id)
+    ${listWhere}
+    ORDER BY ${orderColumn} ${direction}, al.id ${direction}
+    LIMIT $${listIdx++} OFFSET $${listIdx++}
   `;
 
-  const [countResult, dataResult] = await Promise.all([
-    pool.query(countQuery, values),
-    pool.query(dataQuery, [...values, limit, offset]),
+  const [summaryRes, facetsRes, countResult, dataResult] = await Promise.all([
+    pool.query(summaryQuery, baseValues),
+    pool.query(facetsQuery, baseValues),
+    pool.query(countQuery, listValues),
+    pool.query(dataQuery, [...listValues, limit, offset]),
   ]);
 
   const total = parseInt(countResult.rows[0]?.total || 0, 10);
-  return { rows: dataResult.rows, total };
+  const summary = summaryRes.rows[0] || {
+    total_logs: 0,
+    success_count: 0,
+    failed_count: 0,
+    create_count: 0,
+    update_count: 0,
+    delete_count: 0,
+    security_count: 0,
+    unique_users_count: 0,
+    modules_count: 0,
+  };
+  const facets = facetsRes.rows[0] || {
+    modules: [],
+    entity_types: [],
+    actions: [],
+  };
+
+  return { rows: dataResult.rows, total, summary, facets };
 };
 
 /**
@@ -272,15 +354,22 @@ export const findById = async (id) => {
   const query = `
     SELECT 
       al.*,
+      COALESCE(HOST(al.ip_address), al.ip_address::text) AS ip_address,
       c.company_name,
       c.company_code,
       b.branch_name,
       b.branch_code,
-      u.email AS user_email
+      u.username,
+      u.email AS user_email,
+      r.role_code,
+      r.role_name,
+      COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', e.first_name, e.middle_name, e.last_name)), ''), u.username) AS actor_name
     FROM audit_logs al
     LEFT JOIN companies c ON c.id = al.company_id
     LEFT JOIN branches b ON b.id = al.branch_id
     LEFT JOIN users u ON u.id = al.user_id
+    LEFT JOIN roles r ON r.id = u.role_id
+    LEFT JOIN employees e ON e.id = COALESCE(al.employee_id, u.employee_id)
     WHERE al.id = $1
     LIMIT 1
   `;
@@ -311,14 +400,22 @@ export const findByEntity = async (entityType, entityId, { limit = 50, offset = 
   const query = `
     SELECT 
       al.*,
+      COALESCE(HOST(al.ip_address), al.ip_address::text) AS ip_address,
       c.company_name,
       c.company_code,
-      u.email AS user_email
+      u.username,
+      u.email AS user_email,
+      r.role_code,
+      r.role_name,
+      COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', e.first_name, e.middle_name, e.last_name)), ''), u.username) AS actor_name,
+      (SELECT COUNT(*)::int FROM audit_log_changes alc WHERE alc.audit_log_id = al.id) AS changes_count
     FROM audit_logs al
     LEFT JOIN companies c ON c.id = al.company_id
     LEFT JOIN users u ON u.id = al.user_id
+    LEFT JOIN roles r ON r.id = u.role_id
+    LEFT JOIN employees e ON e.id = COALESCE(al.employee_id, u.employee_id)
     WHERE LOWER(al.entity_type) = LOWER($1) AND al.entity_id = $2
-    ORDER BY al.created_at DESC
+    ORDER BY al.created_at DESC, al.id DESC
     LIMIT $3 OFFSET $4
   `;
   const countQuery = `

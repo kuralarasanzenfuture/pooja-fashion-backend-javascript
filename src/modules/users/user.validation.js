@@ -49,6 +49,28 @@ const FORBIDDEN_CREATE_FIELDS = [
   'updated_at',
 ];
 
+const isValidProfileImagePath = (val) => {
+  if (!val) return true;
+  if (/^\/(uploads|images)\//i.test(val)) return true;
+  try {
+    const parsed = new URL(val);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+const optionalProfileImageUrl = z.preprocess(
+  (val) => (val === '' || val === 'null' ? null : val),
+  z
+    .string()
+    .trim()
+    .max(500, 'Profile image URL cannot exceed 500 characters')
+    .refine(isValidProfileImagePath, 'Profile image URL must be a valid URL or upload path')
+    .nullable()
+    .optional()
+);
+
 /**
  * Schema for creating a new user (POST /api/users)
  */
@@ -116,7 +138,7 @@ export const createUserSchema = z
         /[0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/,
         'Password must contain at least one number or special character'
       ),
-    profile_image_url: z.string().trim().url('Profile image URL must be a valid URL').nullable().optional(),
+    profile_image_url: optionalProfileImageUrl,
     profile_image_key: z.string().trim().max(500).nullable().optional(),
     profile_image_name: z.string().trim().max(255).nullable().optional(),
     profile_image_mime_type: z.string().trim().max(100).nullable().optional(),
@@ -162,7 +184,7 @@ export const updateUserSchema = z
       .optional()
       .or(z.literal(''))
       .transform((val) => (val === '' ? null : val || null)),
-    profile_image_url: z.string().trim().url('Profile image URL must be a valid URL').nullable().optional(),
+    profile_image_url: optionalProfileImageUrl,
     profile_image_key: z.string().trim().max(500).nullable().optional(),
     profile_image_name: z.string().trim().max(255).nullable().optional(),
     profile_image_mime_type: z.string().trim().max(100).nullable().optional(),
@@ -251,7 +273,7 @@ export const updateMyProfileSchema = z
       .optional()
       .or(z.literal(''))
       .transform((val) => (val === '' ? null : val || null)),
-    profile_image_url: z.string().trim().url('Profile image URL must be a valid URL').nullable().optional(),
+    profile_image_url: optionalProfileImageUrl,
     profile_image_key: z.string().trim().max(500).nullable().optional(),
     profile_image_name: z.string().trim().max(255).nullable().optional(),
     profile_image_mime_type: z.string().trim().max(100).nullable().optional(),
@@ -271,21 +293,45 @@ export const updateMyProfileSchema = z
   });
 
 /**
- * Schema for changing password (PATCH /api/users/me/password)
+ * Schema for changing own password (PATCH /api/users/me/password)
  */
-export const changePasswordSchema = z.object({
-  current_password: z.string({ required_error: 'Current password is required' }).min(1, 'Current password cannot be empty'),
-  new_password: z
-    .string({ required_error: 'New password is required' })
-    .min(8, 'New password must be at least 8 characters long')
-    .max(100, 'New password cannot exceed 100 characters')
-    .regex(/[A-Z]/, 'New password must contain at least one uppercase letter')
-    .regex(/[a-z]/, 'New password must contain at least one lowercase letter')
+const strongPasswordRule = (label = 'Password') =>
+  z
+    .string({ required_error: `${label} is required` })
+    .min(8, `${label} must be at least 8 characters long`)
+    .max(100, `${label} cannot exceed 100 characters`)
+    .regex(/[A-Z]/, `${label} must contain at least one uppercase letter`)
+    .regex(/[a-z]/, `${label} must contain at least one lowercase letter`)
     .regex(
       /[0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/,
-      'New password must contain at least one number or special character'
-    ),
+      `${label} must contain at least one number or special character`
+    );
+
+export const changePasswordSchema = z.object({
+  current_password: z.string({ required_error: 'Current password is required' }).min(1, 'Current password cannot be empty'),
+  new_password: strongPasswordRule('New password'),
 });
+
+/**
+ * Schema for changing or admin-resetting user password (PATCH /api/users/:id/password)
+ * current_password is optional for administrative resets on another account.
+ */
+export const resetUserPasswordSchema = z
+  .object({
+    current_password: z.string().optional().nullable(),
+    currentPassword: z.string().optional().nullable(),
+    new_password: strongPasswordRule('New password').optional(),
+    newPassword: strongPasswordRule('New password').optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.new_password && !data.newPassword) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'New password is required',
+        path: ['new_password'],
+      });
+    }
+  });
 
 /**
  * Schema for updating user status via dedicated status endpoint
@@ -327,6 +373,7 @@ export default {
   updateUserSchema,
   updateMyProfileSchema,
   changePasswordSchema,
+  resetUserPasswordSchema,
   updateUserStatusSchema,
   userIdParamSchema,
   getUsersQuerySchema,

@@ -65,22 +65,33 @@ export const toUserDTO = (row) => {
           branch_name: row.branch_name || null,
         }
       : null,
-    employee: row.employee_code || row.display_name
+    employee: row.employee_code || row.display_name || row.department_name || row.designation_name
       ? {
           id: row.employee_id ? Number(row.employee_id) : null,
           employee_code: row.employee_code || null,
           display_name: row.display_name || null,
           first_name: row.first_name || null,
+          middle_name: row.middle_name || null,
           last_name: row.last_name || null,
+          department_name: row.department_name || null,
+          designation_name: row.designation_name || null,
+          profile_image_url: row.employee_profile_image_url || null,
         }
       : null,
 
     // CamelCase compatibility aliases for frontends that use camelCase
+    name: row.display_name || row.username,
+    displayName: row.display_name || row.username,
+    fullName: row.display_name || null,
+    employeeCode: row.employee_code || null,
+    departmentName: row.department_name || null,
+    designationName: row.designation_name || null,
     companyId: row.company_id ? Number(row.company_id) : null,
     branchId: row.branch_id ? Number(row.branch_id) : null,
     employeeId: row.employee_id ? Number(row.employee_id) : null,
     roleId: row.role_id ? Number(row.role_id) : null,
-    profileImageUrl: row.profile_image_url || null,
+    profileImageUrl: row.profile_image_url || row.employee_profile_image_url || null,
+    avatarUrl: row.profile_image_url || row.employee_profile_image_url || null,
     isEmailVerified: Boolean(row.is_email_verified),
     isPhoneVerified: Boolean(row.is_phone_verified),
     roleCode: row.role_code || null,

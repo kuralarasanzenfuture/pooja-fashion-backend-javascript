@@ -28,6 +28,7 @@ import BadRequestError from '../../../shared/errors/BadRequestError.js';
 import UnprocessableEntityError from '../../../shared/errors/UnprocessableEntityError.js';
 import ConflictError from '../../../shared/errors/ConflictError.js';
 import { getPaginationParams, formatPaginationMeta } from '../../../shared/utils/pagination.js';
+import { recordAuditLog } from '../../auditLogs/auditLog.service.js';
 
 /**
  * Standard fashion short code abbreviations for SKU generation
@@ -540,7 +541,7 @@ export const getProductByCode = async (companyId, productCode) => {
 /**
  * Create a new product (handles both simple product and 6-table composite payload)
  */
-export const createProduct = async (data) => {
+export const createProduct = async (data, user = null, requestContext = null) => {
   await validateRelations({
     companyId: data.company_id,
     categoryId: data.category_id,
@@ -608,6 +609,19 @@ export const createProduct = async (data) => {
     const created = await productRepository.create({
       ...data,
       product_code: productCode,
+    });
+    await recordAuditLog({
+      action: 'CREATE',
+      module: 'products',
+      entityType: 'Product',
+      entityId: created.id,
+      entityName: created.product_name,
+      companyId: created.company_id,
+      userId: user?.id || data.created_by,
+      description: `Product "${created.product_name}" (Code: ${created.product_code}) created`,
+      oldData: null,
+      newData: created,
+      requestContext,
     });
     return toProductDTO(created);
   }
@@ -1025,6 +1039,19 @@ export const createProduct = async (data) => {
 
     const full = await productRepository.findFullProductById(productId, client);
     await client.query('COMMIT');
+    await recordAuditLog({
+      action: 'CREATE',
+      module: 'products',
+      entityType: 'Product',
+      entityId: product.id,
+      entityName: product.product_name,
+      companyId: product.company_id,
+      userId: user?.id || data.created_by,
+      description: `Product "${product.product_name}" (Code: ${product.product_code}) created`,
+      oldData: null,
+      newData: full.product,
+      requestContext,
+    });
     return toFullProductDTO(full.product, full);
   } catch (error) {
     await client.query('ROLLBACK');
@@ -1037,7 +1064,7 @@ export const createProduct = async (data) => {
 /**
  * Update an existing product with relational validation and unique code check
  */
-export const updateProduct = async (id, data) => {
+export const updateProduct = async (id, data, user = null, requestContext = null) => {
   const existing = await productRepository.findById(id);
   if (!existing) {
     throw new NotFoundError(`Product with ID ${id} not found`);
@@ -1167,6 +1194,19 @@ export const updateProduct = async (id, data) => {
     }
 
     await client.query('COMMIT');
+    await recordAuditLog({
+      action: 'UPDATE',
+      module: 'products',
+      entityType: 'Product',
+      entityId: updated.id,
+      entityName: updated.product_name,
+      companyId: updated.company_id,
+      userId: user?.id || data.updated_by,
+      description: `Product "${updated.product_name}" (Code: ${updated.product_code}) updated`,
+      oldData: existing,
+      newData: updated,
+      requestContext,
+    });
     return getProductById(id);
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1179,20 +1219,33 @@ export const updateProduct = async (id, data) => {
 /**
  * Toggle or set product active status
  */
-export const updateStatus = async (id, isActive, updatedBy = null) => {
+export const updateStatus = async (id, isActive, updatedBy = null, user = null, requestContext = null) => {
   const existing = await productRepository.findById(id);
   if (!existing) {
     throw new NotFoundError(`Product with ID ${id} not found`);
   }
 
   const updated = await productRepository.updateStatus(id, isActive, updatedBy);
+  await recordAuditLog({
+    action: isActive ? 'ACTIVATE' : 'DEACTIVATE',
+    module: 'products',
+    entityType: 'Product',
+    entityId: updated.id,
+    entityName: updated.product_name,
+    companyId: updated.company_id,
+    userId: user?.id || updatedBy,
+    description: `Product "${updated.product_name}" ${isActive ? 'activated' : 'deactivated'}`,
+    oldData: { is_active: existing.is_active },
+    newData: { is_active: updated.is_active },
+    requestContext,
+  });
   return toProductDTO(updated);
 };
 
 /**
  * Safely delete product, verifying dependent variants first
  */
-export const deleteProduct = async (id) => {
+export const deleteProduct = async (id, user = null, requestContext = null) => {
   const existing = await productRepository.findById(id);
   if (!existing) {
     throw new NotFoundError(`Product with ID ${id} not found`);
@@ -1206,6 +1259,19 @@ export const deleteProduct = async (id) => {
   }
 
   const deleted = await productRepository.deleteById(id);
+  await recordAuditLog({
+    action: 'DELETE',
+    module: 'products',
+    entityType: 'Product',
+    entityId: Number(id),
+    entityName: existing.product_name,
+    companyId: existing.company_id,
+    userId: user?.id,
+    description: `Product "${existing.product_name}" (Code: ${existing.product_code}) deleted`,
+    oldData: existing,
+    newData: null,
+    requestContext,
+  });
   return toProductDTO(deleted);
 };
 

@@ -23,6 +23,7 @@ import { seedPurchases } from './seeders/purchase.seeder.js';
 import { seedPOS } from './seeders/pos.seeder.js';
 import { seedBarcodeModule } from './seeders/barcode.seeder.js';
 import { seedEmployeeManagement } from './seeders/employeeManagement.seeder.js';
+import { seedPermissions } from './seeders/permission.seeder.js';
 
 const runSeeders = async () => {
   console.log('🌱 [SEEDER] Starting database seeding process...');
@@ -184,6 +185,13 @@ const runSeeders = async () => {
     const empMgmtStats = await seedEmployeeManagement();
     console.log(
       `✅ [SEEDER:EMPLOYEE_MANAGEMENT] ${empMgmtStats.totalDepartmentsSeeded} departments and ${empMgmtStats.totalDesignationsSeeded} designations seeded across ${empMgmtStats.totalCompanies} company/companies.`
+    );
+
+    // Step 22: Modules, Actions & Role Permissions
+    console.log('\n--- 22. Seeding Modules, Module Actions & Role Permissions ---');
+    const permStats = await seedPermissions();
+    console.log(
+      `✅ [SEEDER:PERMISSIONS] ${permStats.totalModulesSeeded} modules, ${permStats.totalActionsSeeded} actions, ${permStats.totalCompanyRolesSeeded} company roles, and ${permStats.totalRolePermissionsSeeded} role permissions ready.`
     );
 
     const elapsedMs = Date.now() - startTime;

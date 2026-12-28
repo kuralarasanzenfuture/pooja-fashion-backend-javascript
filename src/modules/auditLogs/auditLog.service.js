@@ -421,19 +421,21 @@ export const getAuditLogs = async (query = {}, user = null) => {
   const userId = query.user_id || query.userId ? Number(query.user_id || query.userId) : null;
   const entityId = query.entity_id || query.entityId ? Number(query.entity_id || query.entityId) : null;
   const action = query.action ? String(query.action).toUpperCase() : null;
+  const category = query.category || 'all';
   const moduleName = query.module || null;
   const entityType = query.entity_type || query.entityType || null;
   const status = query.status ? String(query.status).toLowerCase() : null;
   const startDate = query.start_date || query.startDate || null;
   const endDate = query.end_date || query.endDate || null;
 
-  const { rows, total } = await auditLogRepository.findAll({
+  const { rows, total, summary, facets } = await auditLogRepository.findAll({
     limit,
     offset,
     companyId,
     branchId,
     userId,
     action,
+    category,
     module: moduleName,
     entityType,
     entityId,
@@ -445,7 +447,11 @@ export const getAuditLogs = async (query = {}, user = null) => {
     sortOrder: sortOrder || 'DESC',
   });
 
-  const meta = formatPaginationMeta(total, page, limit);
+  const meta = {
+    ...formatPaginationMeta(total, page, limit),
+    ...(summary ? { summary } : {}),
+    ...(facets ? { facets } : {}),
+  };
   return {
     auditLogs: toAuditLogListDTO(rows),
     meta,

@@ -15,6 +15,15 @@ import BadRequestError from '../../shared/errors/BadRequestError.js';
 import ForbiddenError from '../../shared/errors/ForbiddenError.js';
 import UnauthorizedError from '../../shared/errors/UnauthorizedError.js';
 import { getPaginationParams, formatPaginationMeta } from '../../shared/utils/pagination.js';
+import { recordAuditLog } from '../auditLogs/auditLog.service.js';
+
+const sanitizeUserForAudit = (row) => {
+  if (!row || typeof row !== 'object') return row;
+  const copy = { ...row };
+  delete copy.password;
+  delete copy.password_hash;
+  return copy;
+};
 
 /**
  * List users with pagination, multi-tenant filtering, and search.
@@ -169,7 +178,7 @@ export const checkAvailability = async ({ username, email, companyId = null, exc
   };
 };
 
-export const createUser = async (data, createdBy = null, currentUser = null) => {
+export const createUser = async (data, createdBy = null, currentUser = null, requestContext = null) => {
   // 1. Resolve company_id
   let targetCompanyId = data.company_id ? Number(data.company_id) : null;
 
@@ -302,13 +311,28 @@ export const createUser = async (data, createdBy = null, currentUser = null) => 
     updated_by: createdBy,
   });
 
+  await recordAuditLog({
+    action: 'CREATE',
+    module: 'users',
+    entityType: 'User',
+    entityId: created.id,
+    entityName: created.username,
+    companyId: created.company_id,
+    branchId: created.branch_id,
+    userId: currentUser?.id || createdBy,
+    description: `User account "${created.username}" created`,
+    oldData: null,
+    newData: sanitizeUserForAudit(created),
+    requestContext,
+  });
+
   return toUserDTO(created);
 };
 
 /**
  * Update user details with tenant isolation and strict field safety
  */
-export const updateUser = async (id, data, updatedBy = null, currentUser = null) => {
+export const updateUser = async (id, data, updatedBy = null, currentUser = null, requestContext = null) => {
   const existing = await userRepository.findById(id);
   if (!existing) {
     throw new NotFoundError(`User with ID ${id} not found`);
@@ -435,35 +459,65 @@ export const updateUser = async (id, data, updatedBy = null, currentUser = null)
   }
 
   // Profile image metadata fields
-  if (data.profile_image_url !== undefined) updatePayload.profile_image_url = data.profile_image_url;
+  if (data.profile_image_url !== undefined) {
+    updatePayload.profile_image_url = data.profile_image_url || null;
+    if (!updatePayload.profile_image_url || updatePayload.profile_image_url.startsWith('/images/')) {
+      updatePayload.profile_image_key = data.profile_image_key ?? null;
+      updatePayload.profile_image_name = data.profile_image_name ?? null;
+      updatePayload.profile_image_mime_type = data.profile_image_mime_type ?? null;
+      updatePayload.profile_image_size = data.profile_image_size ?? null;
+    }
+  }
   if (data.profile_image_key !== undefined) updatePayload.profile_image_key = data.profile_image_key;
   if (data.profile_image_name !== undefined) updatePayload.profile_image_name = data.profile_image_name;
   if (data.profile_image_mime_type !== undefined) updatePayload.profile_image_mime_type = data.profile_image_mime_type;
   if (data.profile_image_size !== undefined) updatePayload.profile_image_size = data.profile_image_size;
 
   const updated = await userRepository.update(id, updatePayload);
+  await recordAuditLog({
+    action: 'UPDATE',
+    module: 'users',
+    entityType: 'User',
+    entityId: updated.id,
+    entityName: updated.username,
+    companyId: updated.company_id,
+    branchId: updated.branch_id,
+    userId: currentUser?.id || updatedBy,
+    description: `User account "${updated.username}" updated`,
+    oldData: sanitizeUserForAudit(existing),
+    newData: sanitizeUserForAudit(updated),
+    requestContext,
+  });
   return toUserDTO(updated);
 };
 
 /**
  * Self-profile update
  */
-export const updateMyProfile = async (data, currentUser) => {
+export const updateMyProfile = async (data, currentUser, requestContext = null) => {
   if (!currentUser?.id) {
     throw new UnauthorizedError('Authentication token required');
   }
-  return updateUser(currentUser.id, data, currentUser.id, currentUser);
+  return updateUser(currentUser.id, data, currentUser.id, currentUser, requestContext);
 };
 
 /**
  * Change user password with security verification and session invalidation
  */
-export const changePassword = async (id, { current_password, new_password, currentPassword, newPassword }, currentUser = null) => {
-  const currentPass = current_password || currentPassword;
+export const changePassword = async (id, { current_password, new_password, currentPassword, newPassword }, currentUser = null, requestContext = null) => {
+  const currentPass = current_password || currentPassword || '';
   const newPass = new_password || newPassword;
 
   if (!newPass) {
     throw new BadRequestError('New password is required');
+  }
+
+  const isSelf = currentUser && Number(currentUser.id) === Number(id);
+  const actorRoleCode = String(currentUser?.roleCode || currentUser?.role || '').toUpperCase();
+  const canAdminReset = ['SUPERADMIN', 'ADMIN', 'COMPANY_ADMIN'].includes(actorRoleCode);
+
+  if (currentUser && !isSelf && !canAdminReset) {
+    throw new ForbiddenError('Only administrators can reset another user password');
   }
 
   const existing = await userRepository.findById(id);
@@ -479,7 +533,6 @@ export const changePassword = async (id, { current_password, new_password, curre
   }
 
   // If user is resetting their own password or current_password is provided, require verification
-  const isSelf = currentUser && Number(currentUser.id) === Number(id);
   if (isSelf || currentPass) {
     if (!currentPass) {
       throw new BadRequestError('Current password is required');
@@ -502,16 +555,70 @@ export const changePassword = async (id, { current_password, new_password, curre
     throw new BadRequestError('New password cannot be identical to the current password');
   }
 
+  // Enforce 5-password history reuse guard for self-initiated password changes
+  if (isSelf && typeof userRepository.getRecentPasswordHashes === 'function') {
+    const recentHashes = await userRepository.getRecentPasswordHashes(id, 5);
+    for (const prevHash of recentHashes) {
+      if (await comparePassword(newPass, prevHash)) {
+        throw new BadRequestError(
+          'For security reasons, you cannot reuse any of your last 5 passwords'
+        );
+      }
+    }
+  }
+
   const newHash = await hashPassword(newPass);
   await userRepository.updatePassword(id, newHash);
+
+  await recordAuditLog({
+    action: isSelf ? 'PASSWORD_CHANGE' : 'PASSWORD_RESET',
+    module: 'users',
+    entityType: 'User',
+    entityId: existing.id,
+    entityName: existing.username,
+    companyId: existing.company_id,
+    branchId: existing.branch_id,
+    userId: currentUser?.id || existing.id,
+    description: isSelf
+      ? `User "${existing.username}" changed password`
+      : `Password reset for user "${existing.username}" by administrator`,
+    requestContext,
+  });
 
   return { message: 'Password changed successfully' };
 };
 
 /**
+ * Shared audit helper for user account status transitions
+ */
+const recordUserStatusAudit = ({
+  action,
+  existing,
+  updated,
+  currentUser,
+  updatedBy,
+  description,
+  requestContext,
+}) =>
+  recordAuditLog({
+    action,
+    module: 'users',
+    entityType: 'User',
+    entityId: updated.id,
+    entityName: updated.username,
+    companyId: updated.company_id,
+    branchId: updated.branch_id,
+    userId: currentUser?.id || updatedBy,
+    description,
+    oldData: { status: existing.status },
+    newData: { status: updated.status },
+    requestContext,
+  });
+
+/**
  * Dedicated status operations with company isolation & self-lock protection
  */
-export const activateUser = async (id, updatedBy = null, currentUser = null) => {
+export const activateUser = async (id, updatedBy = null, currentUser = null, requestContext = null) => {
   const existing = await userRepository.findById(id);
   if (!existing) {
     throw new NotFoundError(`User with ID ${id} not found`);
@@ -534,10 +641,19 @@ export const activateUser = async (id, updatedBy = null, currentUser = null) => 
   }
 
   const updated = await userRepository.updateStatus(id, 'active', null, updatedBy);
+  await recordUserStatusAudit({
+    action: 'ACTIVATE',
+    existing,
+    updated,
+    currentUser,
+    updatedBy,
+    description: `User "${updated.username}" activated`,
+    requestContext,
+  });
   return toUserDTO(updated);
 };
 
-export const deactivateUser = async (id, updatedBy = null, currentUser = null) => {
+export const deactivateUser = async (id, updatedBy = null, currentUser = null, requestContext = null) => {
   const existing = await userRepository.findById(id);
   if (!existing) {
     throw new NotFoundError(`User with ID ${id} not found`);
@@ -564,10 +680,19 @@ export const deactivateUser = async (id, updatedBy = null, currentUser = null) =
   }
 
   const updated = await userRepository.updateStatus(id, 'inactive', null, updatedBy);
+  await recordUserStatusAudit({
+    action: 'DEACTIVATE',
+    existing,
+    updated,
+    currentUser,
+    updatedBy,
+    description: `User "${updated.username}" deactivated`,
+    requestContext,
+  });
   return toUserDTO(updated);
 };
 
-export const blockUser = async (id, updatedBy = null, currentUser = null) => {
+export const blockUser = async (id, updatedBy = null, currentUser = null, requestContext = null) => {
   const existing = await userRepository.findById(id);
   if (!existing) {
     throw new NotFoundError(`User with ID ${id} not found`);
@@ -594,10 +719,19 @@ export const blockUser = async (id, updatedBy = null, currentUser = null) => {
   }
 
   const updated = await userRepository.updateStatus(id, 'blocked', null, updatedBy);
+  await recordUserStatusAudit({
+    action: 'DEACTIVATE',
+    existing,
+    updated,
+    currentUser,
+    updatedBy,
+    description: `User "${updated.username}" blocked`,
+    requestContext,
+  });
   return toUserDTO(updated);
 };
 
-export const unblockUser = async (id, updatedBy = null, currentUser = null) => {
+export const unblockUser = async (id, updatedBy = null, currentUser = null, requestContext = null) => {
   const existing = await userRepository.findById(id);
   if (!existing) {
     throw new NotFoundError(`User with ID ${id} not found`);
@@ -610,13 +744,22 @@ export const unblockUser = async (id, updatedBy = null, currentUser = null) => {
   }
 
   const updated = await userRepository.updateStatus(id, 'active', null, updatedBy);
+  await recordUserStatusAudit({
+    action: 'ACTIVATE',
+    existing,
+    updated,
+    currentUser,
+    updatedBy,
+    description: `User "${updated.username}" unblocked`,
+    requestContext,
+  });
   return toUserDTO(updated);
 };
 
 /**
  * Generic status update with lock minutes support
  */
-export const updateUserStatus = async (id, status, lockMinutes = null, updatedBy = null, currentUser = null) => {
+export const updateUserStatus = async (id, status, lockMinutes = null, updatedBy = null, currentUser = null, requestContext = null) => {
   const existing = await userRepository.findById(id);
   if (!existing) {
     throw new NotFoundError(`User with ID ${id} not found`);
@@ -659,6 +802,15 @@ export const updateUserStatus = async (id, status, lockMinutes = null, updatedBy
   }
 
   const updated = await userRepository.updateStatus(id, status, lockedUntil, updatedBy);
+  await recordUserStatusAudit({
+    action: status === 'active' ? 'ACTIVATE' : 'DEACTIVATE',
+    existing,
+    updated,
+    currentUser,
+    updatedBy,
+    description: `User "${updated.username}" status updated to ${status}`,
+    requestContext,
+  });
   return toUserDTO(updated);
 };
 

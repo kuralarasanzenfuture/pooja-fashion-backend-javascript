@@ -321,6 +321,18 @@ export const swaggerSpec = {
       name: 'Employee Management - Attendance Logs',
       description: 'Biometric, RFID, manual, mobile, and web punch logs that automatically synchronize into daily attendance',
     },
+    {
+      name: 'Permissions - Modules & Actions',
+      description: 'Hierarchical ERP frontend navigation modules and granular action definitions',
+    },
+    {
+      name: 'Permissions - Role Permissions',
+      description: 'Role-based module action matrix, preset application, and role cloning',
+    },
+    {
+      name: 'Permissions - User Overrides & Effective Access',
+      description: 'Company-scoped user permission overrides (user override > role default) and /me effective access endpoints',
+    },
   ],
   paths: {
     '/health': {
@@ -8272,6 +8284,98 @@ export const swaggerSpec = {
         tags: ['Employee Management - Attendance Logs'],
         summary: 'Idempotently sync batch biometric/RFID punch logs',
         responses: { 201: { description: 'Device punch logs synced successfully' } },
+      },
+    },
+    '/modules': {
+      get: {
+        tags: ['Permissions - Modules & Actions'],
+        summary: 'List system modules with pagination',
+        responses: { 200: { description: 'Modules fetched successfully' } },
+      },
+      post: {
+        tags: ['Permissions - Modules & Actions'],
+        summary: 'Create a system module',
+        responses: { 201: { description: 'Module created successfully' } },
+      },
+    },
+    '/modules/tree': {
+      get: {
+        tags: ['Permissions - Modules & Actions'],
+        summary: 'Get hierarchical module tree (optionally including actions)',
+        responses: { 200: { description: 'Module tree fetched successfully' } },
+      },
+    },
+    '/modules/seed-defaults': {
+      post: {
+        tags: ['Permissions - Modules & Actions'],
+        summary: 'Seed or sync default Pooja Fashion ERP modules and actions',
+        responses: { 201: { description: 'Default ERP modules and actions synced successfully' } },
+      },
+    },
+    '/module-actions/tree': {
+      get: {
+        tags: ['Permissions - Modules & Actions'],
+        summary: 'Get full module tree with nested actions for permission UI matrix',
+        responses: { 200: { description: 'Module actions tree fetched successfully' } },
+      },
+    },
+    '/module-actions/flat': {
+      get: {
+        tags: ['Permissions - Modules & Actions'],
+        summary: 'Get flat module-action matrix rows',
+        responses: { 200: { description: 'Flat module actions fetched successfully' } },
+      },
+    },
+    '/role-permissions/bulk': {
+      post: {
+        tags: ['Permissions - Role Permissions'],
+        summary: 'Bulk upsert module action permissions for a company role',
+        responses: { 200: { description: 'Role permissions updated successfully' } },
+      },
+    },
+    '/role-permissions/role/{roleId}/tree': {
+      get: {
+        tags: ['Permissions - Role Permissions'],
+        summary: 'Get role permission hierarchy tree for role editing UI',
+        parameters: [{ name: 'roleId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Role permission tree fetched successfully' } },
+      },
+    },
+    '/role-permissions/role/{roleId}': {
+      get: {
+        tags: ['Permissions - Role Permissions'],
+        summary: 'Get flat role permissions list',
+        parameters: [{ name: 'roleId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Role permissions fetched successfully' } },
+      },
+    },
+    '/user-permissions/me': {
+      get: {
+        tags: ['Permissions - User Overrides & Effective Access'],
+        summary: 'Get effective permission summary, allowed codes, and map for the authenticated user',
+        responses: { 200: { description: 'Effective user permissions fetched successfully' } },
+      },
+    },
+    '/user-permissions/me/tree': {
+      get: {
+        tags: ['Permissions - User Overrides & Effective Access'],
+        summary: 'Get effective navigation and action permission tree for the authenticated user',
+        responses: { 200: { description: 'Effective user permission tree fetched successfully' } },
+      },
+    },
+    '/user-permissions/bulk': {
+      post: {
+        tags: ['Permissions - User Overrides & Effective Access'],
+        summary: 'Bulk upsert or clear user-specific permission overrides',
+        responses: { 200: { description: 'User permissions updated successfully' } },
+      },
+    },
+    '/user-permissions/user/{userId}/tree': {
+      get: {
+        tags: ['Permissions - User Overrides & Effective Access'],
+        summary: 'Get effective module tree (user override > role default) for a user',
+        parameters: [{ name: 'userId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'User permission tree fetched successfully' } },
       },
     },
   },

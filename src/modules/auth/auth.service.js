@@ -13,11 +13,48 @@ import ForbiddenError from '../../shared/errors/ForbiddenError.js';
 import NotFoundError from '../../shared/errors/NotFoundError.js';
 import BadRequestError from '../../shared/errors/BadRequestError.js';
 import { getPaginationParams, formatPaginationMeta } from '../../shared/utils/pagination.js';
+import { recordAuditLog } from '../auditLogs/auditLog.service.js';
+
+const buildAuthRequestContext = (requestContext, clientInfo = {}, user = null) =>
+  requestContext || {
+    method: 'POST',
+    ipAddress: clientInfo?.ipAddress || null,
+    userAgent: clientInfo?.userAgent || null,
+    deviceType: clientInfo?.deviceType || null,
+    deviceName: clientInfo?.deviceName || null,
+    operatingSystem: clientInfo?.operatingSystem || null,
+    browser: clientInfo?.browser || null,
+    browserVersion: clientInfo?.browserVersion || null,
+    user,
+  };
+
+const recordFailedLoginAudit = ({
+  user = null,
+  identifier = '',
+  description,
+  errorMessage,
+  clientInfo,
+  requestContext,
+}) =>
+  recordAuditLog({
+    action: 'LOGIN_FAILED',
+    module: 'auth',
+    entityType: 'User',
+    entityId: user?.id || null,
+    entityName: user?.username || String(identifier || ''),
+    companyId: user?.company_id || null,
+    branchId: user?.branch_id || null,
+    userId: user?.id || null,
+    status: 'failed',
+    description,
+    errorMessage,
+    requestContext: buildAuthRequestContext(requestContext, clientInfo),
+  });
 
 /**
  * Authenticate user credentials, create session, and issue access/refresh tokens
  */
-export const login = async ({ identifier, password, company_id = null }, clientInfo = {}) => {
+export const login = async ({ identifier, password, company_id = null }, clientInfo = {}, requestContext = null) => {
   const user = await authRepository.findUserForAuth(identifier, company_id);
 
   if (!user) {
@@ -26,6 +63,13 @@ export const login = async ({ identifier, password, company_id = null }, clientI
       status: 'failed',
       reason: 'User account not found',
       clientInfo,
+    });
+    await recordFailedLoginAudit({
+      identifier,
+      description: `Failed login attempt for "${identifier}" (User account not found)`,
+      errorMessage: 'User account not found',
+      clientInfo,
+      requestContext,
     });
     throw new UnauthorizedError('Invalid username or password');
   }
@@ -40,6 +84,13 @@ export const login = async ({ identifier, password, company_id = null }, clientI
       status: 'locked',
       reason: `Account locked. Remaining: ${remainingMins}m`,
       clientInfo,
+    });
+    await recordFailedLoginAudit({
+      user,
+      description: `Blocked login for locked account "${user.username}" (${remainingMins}m remaining)`,
+      errorMessage: 'Account locked',
+      clientInfo,
+      requestContext,
     });
     throw new ForbiddenError(
       `Account is temporarily locked due to multiple failed login attempts. Please try again in ${remainingMins} minute(s).`
@@ -57,6 +108,13 @@ export const login = async ({ identifier, password, company_id = null }, clientI
       reason: 'Role is inactive',
       clientInfo,
     });
+    await recordFailedLoginAudit({
+      user,
+      description: `Blocked login for "${user.username}" because assigned role is inactive`,
+      errorMessage: 'Role is inactive',
+      clientInfo,
+      requestContext,
+    });
     throw new ForbiddenError(
       `Your assigned role '${user.role_name || 'Role'}' is inactive. Please contact your system administrator.`
     );
@@ -71,6 +129,13 @@ export const login = async ({ identifier, password, company_id = null }, clientI
       status: 'blocked',
       reason: `Account status: ${user.status}`,
       clientInfo,
+    });
+    await recordFailedLoginAudit({
+      user,
+      description: `Blocked login for "${user.username}" (account status: ${user.status})`,
+      errorMessage: `Account is ${user.status}`,
+      clientInfo,
+      requestContext,
     });
     throw new ForbiddenError(
       `Your account is ${user.status}. Please contact your system administrator.`
@@ -92,6 +157,15 @@ export const login = async ({ identifier, password, company_id = null }, clientI
         ? 'Account locked after reaching max failed attempts'
         : 'Invalid password provided',
       clientInfo,
+    });
+    await recordFailedLoginAudit({
+      user,
+      description: isNowLocked
+        ? `Account "${user.username}" locked after repeated failed login attempts`
+        : `Failed login attempt for "${user.username}" (invalid password)`,
+      errorMessage: isNowLocked ? 'Account locked' : 'Invalid password provided',
+      clientInfo,
+      requestContext,
     });
 
     if (isNowLocked) {
@@ -139,6 +213,25 @@ export const login = async ({ identifier, password, company_id = null }, clientI
     reason: 'Authentication successful',
     clientInfo,
     sessionId,
+  });
+  await recordAuditLog({
+    action: 'LOGIN',
+    module: 'auth',
+    entityType: 'User',
+    entityId: user.id,
+    entityName: user.username,
+    companyId: user.company_id,
+    branchId: user.branch_id,
+    userId: user.id,
+    employeeId: user.employee_id,
+    sessionId,
+    description: `User "${user.username}" signed in successfully`,
+    newData: {
+      username: user.username,
+      role_code: user.role_code || 'USER',
+      device_name: clientInfo?.deviceName || null,
+    },
+    requestContext: buildAuthRequestContext(requestContext, clientInfo),
   });
 
   // Sign JWT Access Token
@@ -267,18 +360,32 @@ export const getCurrentUser = async (userId, currentSessionId = null) => {
       employeeId: user.employee_id ? Number(user.employee_id) : null,
       roleId: user.role_id ? Number(user.role_id) : null,
       username: user.username,
+      name: user.display_name || user.username,
+      displayName: user.display_name || user.username,
+      fullName: user.display_name || null,
+      employeeCode: user.employee_code || null,
+      departmentName: user.department_name || null,
+      designationName: user.designation_name || null,
       email: user.email || null,
       phone: user.phone || null,
-      profileImageUrl: user.profile_image_url || null,
+      profileImageUrl: user.profile_image_url || user.employee_profile_image_url || null,
+      avatarUrl: user.profile_image_url || user.employee_profile_image_url || null,
+      isEmailVerified: Boolean(user.is_email_verified),
+      isPhoneVerified: Boolean(user.is_phone_verified),
       status: user.status,
       roleCode: user.role_code || 'USER',
       roleName: user.role_name || 'User',
       isSystemRole: Boolean(user.is_system_role),
+      mustChangePassword: Boolean(user.must_change_password),
+      passwordChangedAt: user.password_changed_at || null,
+      twoFactorEnabled: Boolean(user.two_factor_enabled),
       companyName: user.company_name || null,
       companyCode: user.company_code || null,
       branchName: user.branch_name || null,
       branchCode: user.branch_code || null,
       lastLoginAt: user.last_login_at,
+      lastLoginIp: user.last_login_ip || null,
+      createdAt: user.created_at || null,
     },
     currentSession: currentSession
       ? {
@@ -298,7 +405,7 @@ export const getCurrentUser = async (userId, currentSessionId = null) => {
 /**
  * Terminate current session and revoke tokens
  */
-export const logout = async (sessionId, userId, clientInfo = {}) => {
+export const logout = async (sessionId, userId, clientInfo = {}, requestContext = null) => {
   if (sessionId) {
     await authRepository.revokeSession(sessionId, 'User logged out');
   }
@@ -311,6 +418,16 @@ export const logout = async (sessionId, userId, clientInfo = {}) => {
       clientInfo,
       sessionId,
     });
+    await recordAuditLog({
+      action: 'LOGOUT',
+      module: 'auth',
+      entityType: 'User',
+      entityId: userId,
+      userId,
+      sessionId,
+      description: `User #${userId} logged out`,
+      requestContext: buildAuthRequestContext(requestContext, clientInfo),
+    });
   }
 
   return { message: 'Logged out successfully' };
@@ -319,7 +436,7 @@ export const logout = async (sessionId, userId, clientInfo = {}) => {
 /**
  * Terminate all active sessions for the user and invalidate existing tokens
  */
-export const logoutAll = async (userId, clientInfo = {}) => {
+export const logoutAll = async (userId, clientInfo = {}, requestContext = null) => {
   await authRepository.revokeAllUserSessions(userId, 'User terminated all active sessions');
 
   await authRepository.recordLoginHistory({
@@ -327,6 +444,16 @@ export const logoutAll = async (userId, clientInfo = {}) => {
     status: 'logout',
     reason: 'User terminated all active sessions across all devices',
     clientInfo,
+  });
+
+  await recordAuditLog({
+    action: 'LOGOUT',
+    module: 'auth',
+    entityType: 'User',
+    entityId: userId,
+    userId,
+    description: `User #${userId} logged out from all devices`,
+    requestContext: buildAuthRequestContext(requestContext, clientInfo),
   });
 
   return { message: 'All active sessions have been terminated successfully' };
@@ -377,7 +504,7 @@ export const getLoginHistory = async (userId, query = {}) => {
 /**
  * Change password with Password History check (preventing reuse of last 5 passwords)
  */
-export const changePassword = async (userId, currentPassword, newPassword, clientInfo = {}) => {
+export const changePassword = async (userId, currentPassword, newPassword, clientInfo = {}, requestContext = null) => {
   const pool = (await import('../../database/connection.js')).getDatabasePool();
   const userRes = await pool.query(`SELECT * FROM users WHERE id = $1`, [userId]);
   const userRecord = userRes.rows[0];
@@ -425,6 +552,19 @@ export const changePassword = async (userId, currentPassword, newPassword, clien
     status: 'success',
     reason: 'Password changed successfully',
     clientInfo,
+  });
+
+  await recordAuditLog({
+    action: 'PASSWORD_CHANGE',
+    module: 'auth',
+    entityType: 'User',
+    entityId: userRecord.id,
+    entityName: userRecord.username,
+    companyId: userRecord.company_id,
+    branchId: userRecord.branch_id,
+    userId: userRecord.id,
+    description: `User "${userRecord.username}" changed their password`,
+    requestContext: buildAuthRequestContext(requestContext, clientInfo),
   });
 
   return {

@@ -102,7 +102,7 @@ export const createProduct = async (req, res, next) => {
       company_id: companyId,
       created_by: req.user?.id || req.user?.userId || rawData.created_by,
     };
-    const product = await productService.createProduct(data);
+    const product = await productService.createProduct(data, req.user, req);
     return sendCreated(res, product, 'Product created successfully');
   } catch (error) {
     return next(error);
@@ -119,7 +119,7 @@ export const updateProduct = async (req, res, next) => {
       ...req.body,
       updated_by: req.user?.id || req.body.updated_by,
     };
-    const product = await productService.updateProduct(req.params.id, data);
+    const product = await productService.updateProduct(req.params.id, data, req.user, req);
     return sendSuccess(res, product, 'Product updated successfully');
   } catch (error) {
     return next(error);
@@ -136,7 +136,9 @@ export const updateStatus = async (req, res, next) => {
     const product = await productService.updateStatus(
       req.params.id,
       req.body.is_active,
-      updatedBy
+      updatedBy,
+      req.user,
+      req
     );
     return sendSuccess(res, product, 'Product status updated successfully');
   } catch (error) {
@@ -150,7 +152,7 @@ export const updateStatus = async (req, res, next) => {
  */
 export const deleteProduct = async (req, res, next) => {
   try {
-    const result = await productService.deleteProduct(req.params.id);
+    const result = await productService.deleteProduct(req.params.id, req.user, req);
     return sendSuccess(res, result, 'Product deleted successfully');
   } catch (error) {
     return next(error);

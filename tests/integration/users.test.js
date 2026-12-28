@@ -165,4 +165,32 @@ describe('Users API Endpoints Validation & Access Control', () => {
     expect(res.body.success).toBe(false);
     expect(JSON.stringify(res.body)).toMatch(/company_id cannot be modified through profile update/i);
   });
+
+  it('PATCH /api/users/me/password without current_password should reject with 400', async () => {
+    const res = await request(app)
+      .patch('/api/users/me/password')
+      .set('Authorization', `Bearer ${cashierToken}`)
+      .send({ new_password: 'ValidPassword123!' });
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.message).toBe('Validation Error');
+  });
+
+  it('PATCH /api/users/3/password without current_password should pass validation for admin reset', async () => {
+    const res = await request(app)
+      .patch('/api/users/3/password')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ new_password: 'ValidPassword123!' });
+    expect(res.body.message).not.toBe('Validation Error');
+  });
+
+  it('PATCH /api/users/3/password with weak new_password should reject with 400 Validation Error', async () => {
+    const res = await request(app)
+      .patch('/api/users/3/password')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ new_password: 'weak' });
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.message).toBe('Validation Error');
+  });
 });

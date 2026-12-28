@@ -26,6 +26,82 @@ export const DEFAULT_SYSTEM_ROLES = [
 ];
 
 /**
+ * Standard Company Business Roles provisioned idempotently per company.
+ */
+export const DEFAULT_COMPANY_ROLES = [
+  {
+    role_code: 'COMPANY_ADMIN',
+    role_name: 'Company Admin',
+    description: 'Manage company settings, employees, roles and business operations.',
+    is_system_role: false,
+    is_active: true,
+  },
+  {
+    role_code: 'MANAGER',
+    role_name: 'Manager',
+    description: 'Manage daily business operations and supervise staff.',
+    is_system_role: false,
+    is_active: true,
+  },
+  {
+    role_code: 'ACCOUNTANT',
+    role_name: 'Accountant',
+    description: 'Manage accounting, financial records, expenses and reports.',
+    is_system_role: false,
+    is_active: true,
+  },
+  {
+    role_code: 'PURCHASE_MANAGER',
+    role_name: 'Purchase Manager',
+    description: 'Manage suppliers, purchase orders, invoices and returns.',
+    is_system_role: false,
+    is_active: true,
+  },
+  {
+    role_code: 'SALES_MANAGER',
+    role_name: 'Sales Manager',
+    description: 'Manage sales, billing, sales returns and reports.',
+    is_system_role: false,
+    is_active: true,
+  },
+  {
+    role_code: 'CASHIER',
+    role_name: 'Cashier',
+    description: 'Create POS bills and accept customer payments.',
+    is_system_role: false,
+    is_active: true,
+  },
+  {
+    role_code: 'INVENTORY_MANAGER',
+    role_name: 'Inventory Manager',
+    description: 'Manage products, variants, stock and inventory reports.',
+    is_system_role: false,
+    is_active: true,
+  },
+  {
+    role_code: 'STORE_KEEPER',
+    role_name: 'Store Keeper',
+    description: 'Handle stock receiving, transfers and physical stock counts.',
+    is_system_role: false,
+    is_active: true,
+  },
+  {
+    role_code: 'STAFF',
+    role_name: 'Staff',
+    description: 'Standard employee access based on assigned permissions.',
+    is_system_role: false,
+    is_active: true,
+  },
+  {
+    role_code: 'VIEWER',
+    role_name: 'Viewer',
+    description: 'Read-only access to permitted business information.',
+    is_system_role: false,
+    is_active: true,
+  },
+];
+
+/**
  * Semantic alias mapping for common role names to ensure clean, meaningful standard codes.
  */
 const COMMON_ROLE_CODE_MAP = {
@@ -34,16 +110,22 @@ const COMMON_ROLE_CODE_MAP = {
   'super administrator': 'SUPERADMIN',
   admin: 'ADMIN',
   administrator: 'ADMIN',
-  'company admin': 'ADMIN',
+  'company admin': 'COMPANY_ADMIN',
+  manager: 'MANAGER',
   'store manager': 'STORE_MANAGER',
   'branch manager': 'BRANCH_MANAGER',
+  'purchase manager': 'PURCHASE_MANAGER',
+  'sales manager': 'SALES_MANAGER',
   cashier: 'CASHIER',
   'sales executive': 'SALES_EXECUTIVE',
   'sales associate': 'SALES_ASSOCIATE',
   'inventory manager': 'INVENTORY_MANAGER',
+  'store keeper': 'STORE_KEEPER',
   'stock controller': 'STOCK_CONTROLLER',
   accountant: 'ACCOUNTANT',
   'finance manager': 'FINANCE_MANAGER',
+  staff: 'STAFF',
+  viewer: 'VIEWER',
 };
 
 /**
@@ -138,6 +220,7 @@ export const isSystemRole = (role) => {
 
 export default {
   DEFAULT_SYSTEM_ROLES,
+  DEFAULT_COMPANY_ROLES,
   sanitizeRoleCode,
   generateRoleCode,
   isSystemRole,

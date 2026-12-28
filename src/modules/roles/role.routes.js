@@ -12,7 +12,7 @@ import {
   checkNameExists,
 } from './role.controller.js';
 import { validate } from '../../middlewares/validation.middleware.js';
-import { verifyToken, adminOnly, superAdminOnly } from '../../middlewares/auth.middleware.js';
+import { verifyToken, adminOnly } from '../../middlewares/auth.middleware.js';
 import {
   createRoleSchema,
   updateRoleSchema,
@@ -107,11 +107,11 @@ router.delete(
   deleteRole
 );
 
-// POST /api/roles/company/:companyId/seed-defaults - Seed default system roles (SuperAdmin only)
+// POST /api/roles/company/:companyId/seed-defaults - Seed default company & system roles (Admin and SuperAdmin)
 router.post(
   '/company/:companyId/seed-defaults',
   verifyToken,
-  superAdminOnly,
+  adminOnly,
   validate(companyIdParamSchema, 'params'),
   seedDefaults
 );

@@ -33,11 +33,19 @@ export const findUserForAuth = async (identifier, companyId = null) => {
       c.company_name,
       c.company_code,
       b.branch_name,
-      b.branch_code
+      b.branch_code,
+      e.employee_code,
+      NULLIF(BTRIM(CONCAT_WS(' ', e.first_name, e.middle_name, e.last_name)), '') AS display_name,
+      e.profile_image_url AS employee_profile_image_url,
+      d.department_name,
+      des.designation_name
     FROM users u
     LEFT JOIN roles r ON r.id = u.role_id
     LEFT JOIN companies c ON c.id = u.company_id
     LEFT JOIN branches b ON b.id = u.branch_id
+    LEFT JOIN employees e ON e.id = u.employee_id
+    LEFT JOIN departments d ON d.id = e.department_id
+    LEFT JOIN employee_designations des ON des.id = e.designation_id
     WHERE ${conditions.join(' AND ')}
     LIMIT 1
   `;
@@ -62,6 +70,7 @@ export const findUserById = async (userId) => {
       u.email,
       u.phone,
       u.profile_image_url,
+      u.profile_image_key,
       u.status,
       u.is_email_verified,
       u.is_phone_verified,
@@ -69,6 +78,8 @@ export const findUserById = async (userId) => {
       u.locked_until,
       u.last_login_at,
       u.last_login_ip,
+      u.password_changed_at,
+      u.must_change_password,
       u.token_version,
       u.two_factor_enabled,
       u.created_at,
@@ -79,11 +90,19 @@ export const findUserById = async (userId) => {
       c.company_name,
       c.company_code,
       b.branch_name,
-      b.branch_code
+      b.branch_code,
+      e.employee_code,
+      NULLIF(BTRIM(CONCAT_WS(' ', e.first_name, e.middle_name, e.last_name)), '') AS display_name,
+      e.profile_image_url AS employee_profile_image_url,
+      d.department_name,
+      des.designation_name
     FROM users u
     LEFT JOIN roles r ON r.id = u.role_id
     LEFT JOIN companies c ON c.id = u.company_id
     LEFT JOIN branches b ON b.id = u.branch_id
+    LEFT JOIN employees e ON e.id = u.employee_id
+    LEFT JOIN departments d ON d.id = e.department_id
+    LEFT JOIN employee_designations des ON des.id = e.designation_id
     WHERE u.id = $1
   `;
   const result = await pool.query(query, [userId]);

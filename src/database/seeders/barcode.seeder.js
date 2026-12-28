@@ -45,7 +45,11 @@ export const seedBarcodeModule = async (optionsOrPool = null) => {
     for (const company of targetCompanies) {
       const cId = Number(company.id);
       const userRes = await client.query(
-        `SELECT u.id, u.username, COALESCE(e.display_name, u.username) AS actor_name
+        `SELECT u.id, u.username,
+                COALESCE(
+                  NULLIF(BTRIM(CONCAT_WS(' ', e.first_name, e.middle_name, e.last_name)), ''),
+                  u.username
+                ) AS actor_name
          FROM users u
          LEFT JOIN employees e ON e.id = u.employee_id
          WHERE u.company_id = $1 OR u.company_id IS NULL

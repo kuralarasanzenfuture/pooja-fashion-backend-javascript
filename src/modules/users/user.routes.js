@@ -19,12 +19,29 @@ import {
   deleteUser,
 } from './user.controller.js';
 import { validate } from '../../middlewares/validation.middleware.js';
-import { verifyToken, adminOnly } from '../../middlewares/auth.middleware.js';
+import { handleUserPhotoUpload } from '../../middlewares/userUpload.middleware.js';
+import { verifyToken, adminOnly, requireRoles } from '../../middlewares/auth.middleware.js';
+import {
+  getUserSessions,
+  revokeUserSession,
+  revokeAllUserSessions,
+  getLoginHistory as getCompanyLoginHistory,
+  getPasswordHistory,
+  toggleForcePasswordChange,
+} from './security/userSecurity.controller.js';
+import {
+  getSessionsQuerySchema,
+  sessionIdParamSchema,
+  getLoginHistoryQuerySchema,
+  getPasswordHistoryQuerySchema,
+  forcePasswordChangeSchema,
+} from './security/userSecurity.validation.js';
 import {
   createUserSchema,
   updateUserSchema,
   updateMyProfileSchema,
   changePasswordSchema,
+  resetUserPasswordSchema,
   updateUserStatusSchema,
   userIdParamSchema,
   getUsersQuerySchema,
@@ -39,8 +56,14 @@ const router = Router();
 // GET /api/users/me - Get current user's profile
 router.get('/me', verifyToken, getMyProfile);
 
-// PATCH /api/users/me - Update current user's safe profile info
-router.patch('/me', verifyToken, validate(updateMyProfileSchema, 'body'), updateMyProfile);
+// PATCH /api/users/me - Update current user's safe profile info (supports JSON & photo upload)
+router.patch(
+  '/me',
+  verifyToken,
+  handleUserPhotoUpload,
+  validate(updateMyProfileSchema, 'body'),
+  updateMyProfile
+);
 
 // PATCH /api/users/me/password - Change current user's password
 router.patch('/me/password', verifyToken, validate(changePasswordSchema, 'body'), changeMyPassword);
@@ -68,6 +91,51 @@ router.get('/check-email', verifyToken, adminOnly, checkEmail);
 
 // GET /api/users/check-availability - Check both username and email availability
 router.get('/check-availability', verifyToken, adminOnly, checkAvailability);
+
+// =========================================================================
+// SECURITY AUDIT & SESSION MANAGEMENT ROUTES (Must precede /:id)
+// =========================================================================
+const securityAdminGuard = requireRoles('admin', 'superadmin', 'company_admin');
+
+router.get(
+  '/sessions',
+  verifyToken,
+  securityAdminGuard,
+  validate(getSessionsQuerySchema, 'query'),
+  getUserSessions
+);
+
+router.delete(
+  '/sessions/:sessionId',
+  verifyToken,
+  securityAdminGuard,
+  validate(sessionIdParamSchema, 'params'),
+  revokeUserSession
+);
+
+router.post(
+  '/sessions/:sessionId/revoke',
+  verifyToken,
+  securityAdminGuard,
+  validate(sessionIdParamSchema, 'params'),
+  revokeUserSession
+);
+
+router.get(
+  '/login-history',
+  verifyToken,
+  securityAdminGuard,
+  validate(getLoginHistoryQuerySchema, 'query'),
+  getCompanyLoginHistory
+);
+
+router.get(
+  '/password-history',
+  verifyToken,
+  securityAdminGuard,
+  validate(getPasswordHistoryQuerySchema, 'query'),
+  getPasswordHistory
+);
 
 // =========================================================================
 // SPECIFIC USER BY ID ROUTES (/:id)
@@ -101,8 +169,27 @@ router.patch(
   '/:id/password',
   verifyToken,
   validate(userIdParamSchema, 'params'),
-  validate(changePasswordSchema, 'body'),
+  validate(resetUserPasswordSchema, 'body'),
   changePassword
+);
+
+// POST /api/users/:id/sessions/revoke-all - Terminate all sessions for a user
+router.post(
+  '/:id/sessions/revoke-all',
+  verifyToken,
+  securityAdminGuard,
+  validate(userIdParamSchema, 'params'),
+  revokeAllUserSessions
+);
+
+// PATCH /api/users/:id/force-password-change - Require or clear password change flag
+router.patch(
+  '/:id/force-password-change',
+  verifyToken,
+  securityAdminGuard,
+  validate(userIdParamSchema, 'params'),
+  validate(forcePasswordChangeSchema, 'body'),
+  toggleForcePasswordChange
 );
 
 // =========================================================================

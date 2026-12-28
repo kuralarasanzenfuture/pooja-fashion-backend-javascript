@@ -82,12 +82,17 @@ export const findAll = async ({
       r.role_code, r.role_name, r.is_system_role,
       e.employee_code,
       NULLIF(BTRIM(CONCAT_WS(' ', e.first_name, e.middle_name, e.last_name)), '') AS display_name,
-      e.first_name, e.last_name
+      e.first_name, e.middle_name, e.last_name,
+      e.profile_image_url AS employee_profile_image_url,
+      d.department_name,
+      des.designation_name
     FROM users u
     LEFT JOIN companies c ON c.id = u.company_id
     LEFT JOIN branches b ON b.id = u.branch_id
     LEFT JOIN roles r ON r.id = u.role_id
     LEFT JOIN employees e ON e.id = u.employee_id
+    LEFT JOIN departments d ON d.id = e.department_id
+    LEFT JOIN employee_designations des ON des.id = e.designation_id
     ${whereClause}
     ORDER BY ${orderColumn} ${direction}
     LIMIT $${paramIndex++} OFFSET $${paramIndex++}
@@ -115,12 +120,17 @@ export const findById = async (id) => {
       r.role_code, r.role_name, r.is_system_role,
       e.employee_code,
       NULLIF(BTRIM(CONCAT_WS(' ', e.first_name, e.middle_name, e.last_name)), '') AS display_name,
-      e.first_name, e.last_name
+      e.first_name, e.middle_name, e.last_name,
+      e.profile_image_url AS employee_profile_image_url,
+      d.department_name,
+      des.designation_name
     FROM users u
     LEFT JOIN companies c ON c.id = u.company_id
     LEFT JOIN branches b ON b.id = u.branch_id
     LEFT JOIN roles r ON r.id = u.role_id
     LEFT JOIN employees e ON e.id = u.employee_id
+    LEFT JOIN departments d ON d.id = e.department_id
+    LEFT JOIN employee_designations des ON des.id = e.designation_id
     WHERE u.id = $1
   `;
   const result = await pool.query(query, [id]);
@@ -285,14 +295,32 @@ export const create = async (data) => {
   ];
 
   const placeholders = values.map((_, i) => '$' + (i + 1)).join(', ');
-  const query = `
-    INSERT INTO users (${columns.join(', ')})
-    VALUES (${placeholders})
-    RETURNING *
-  `;
+  const client = await pool.connect();
 
-  const result = await pool.query(query, values);
-  return findById(result.rows[0].id);
+  try {
+    await client.query('BEGIN');
+    const query = `
+      INSERT INTO users (${columns.join(', ')})
+      VALUES (${placeholders})
+      RETURNING *
+    `;
+
+    const result = await client.query(query, values);
+    const createdUser = result.rows[0];
+
+    await client.query(
+      'INSERT INTO password_history (user_id, password_hash) VALUES ($1, $2)',
+      [createdUser.id, data.password_hash]
+    );
+
+    await client.query('COMMIT');
+    return findById(createdUser.id);
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 };
 
 /**
@@ -381,9 +409,16 @@ export const updatePassword = async (id, passwordHash) => {
       passwordHash,
     ]);
 
-    // 3. Invalidate active refresh tokens
+    // 3. Invalidate active refresh tokens and user sessions
     await client.query(
       `UPDATE user_refresh_tokens 
+       SET is_active = FALSE, revoked_at = CURRENT_TIMESTAMP, revoked_reason = 'password_changed'
+       WHERE user_id = $1 AND is_active = TRUE`,
+      [id]
+    );
+
+    await client.query(
+      `UPDATE user_sessions
        SET is_active = FALSE, revoked_at = CURRENT_TIMESTAMP, revoked_reason = 'password_changed'
        WHERE user_id = $1 AND is_active = TRUE`,
       [id]
@@ -400,23 +435,70 @@ export const updatePassword = async (id, passwordHash) => {
 };
 
 /**
+ * Fetch recent password hashes for reuse enforcement
+ */
+export const getRecentPasswordHashes = async (id, limit = 5) => {
+  const pool = getPool();
+  const result = await pool.query(
+    `SELECT password_hash
+     FROM password_history
+     WHERE user_id = $1
+     ORDER BY created_at DESC, id DESC
+     LIMIT $2`,
+    [Number(id), Number(limit)]
+  );
+  return result.rows.map((r) => r.password_hash);
+};
+
+/**
  * Update user account status (active, inactive, blocked, locked) with audit
  */
 export const updateStatus = async (id, status, lockedUntil = null, updatedBy = null) => {
   const pool = getPool();
-  const query = `
-    UPDATE users
-    SET 
-      status = $1,
-      locked_until = $2,
-      updated_by = $3,
-      updated_at = CURRENT_TIMESTAMP
-    WHERE id = $4
-    RETURNING id
-  `;
-  const result = await pool.query(query, [status, lockedUntil, updatedBy, id]);
-  if (!result.rows[0]) return null;
-  return findById(result.rows[0].id);
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+    const query = `
+      UPDATE users
+      SET 
+        status = $1,
+        locked_until = $2,
+        updated_by = $3,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = $4
+      RETURNING id
+    `;
+    const result = await client.query(query, [status, lockedUntil, updatedBy, id]);
+    if (!result.rows[0]) {
+      await client.query('COMMIT');
+      return null;
+    }
+
+    if (status && status !== 'active') {
+      const reason = `account_${status}`;
+      await client.query(
+        `UPDATE user_sessions
+         SET is_active = FALSE, revoked_at = CURRENT_TIMESTAMP, revoked_reason = $1
+         WHERE user_id = $2 AND is_active = TRUE`,
+        [reason, id]
+      );
+      await client.query(
+        `UPDATE user_refresh_tokens
+         SET is_active = FALSE, revoked_at = CURRENT_TIMESTAMP, revoked_reason = $1
+         WHERE user_id = $2 AND is_active = TRUE`,
+        [reason, id]
+      );
+    }
+
+    await client.query('COMMIT');
+    return findById(result.rows[0].id);
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 };
 
 /**
@@ -538,6 +620,7 @@ export default {
   create,
   update,
   updatePassword,
+  getRecentPasswordHashes,
   updateStatus,
   recordLoginAttempt,
   findUserByRoleOrCode,

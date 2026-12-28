@@ -10,7 +10,8 @@ export const login = async (req, res, next) => {
     const clientInfo = parseClientInfo(req);
     const { authData, accessToken, refreshToken, sessionId } = await authService.login(
       req.body,
-      clientInfo
+      clientInfo,
+      req
     );
 
     // Set secure HTTP-only cookies
@@ -63,7 +64,7 @@ export const getMe = async (req, res, next) => {
 export const logout = async (req, res, next) => {
   try {
     const clientInfo = parseClientInfo(req);
-    await authService.logout(req.user?.sessionId, req.user?.id, clientInfo);
+    await authService.logout(req.user?.sessionId, req.user?.id, clientInfo, req);
 
     // Clear authentication cookies
     res.clearCookie('access_token', { path: '/' });
@@ -82,7 +83,7 @@ export const logout = async (req, res, next) => {
 export const logoutAll = async (req, res, next) => {
   try {
     const clientInfo = parseClientInfo(req);
-    await authService.logoutAll(req.user.id, clientInfo);
+    await authService.logoutAll(req.user.id, clientInfo, req);
 
     res.clearCookie('access_token', { path: '/' });
     res.clearCookie('refresh_token', { path: '/' });
@@ -140,7 +141,8 @@ export const changePassword = async (req, res, next) => {
       req.user.id,
       req.body.current_password,
       req.body.new_password,
-      clientInfo
+      clientInfo,
+      req
     );
 
     // Clear old session cookies so user can re-authenticate

@@ -1,7 +1,7 @@
 import * as roleRepository from './role.repository.js';
 import * as companyRepository from '../companies/company.repository.js';
 import { toRoleDTO, toRoleListDTO } from './role.mapper.js';
-import { generateRoleCode, DEFAULT_SYSTEM_ROLES } from './role.utils.js';
+import { generateRoleCode, DEFAULT_SYSTEM_ROLES, DEFAULT_COMPANY_ROLES } from './role.utils.js';
 import NotFoundError from '../../shared/errors/NotFoundError.js';
 import BadRequestError from '../../shared/errors/BadRequestError.js';
 import ForbiddenError from '../../shared/errors/ForbiddenError.js';
@@ -349,22 +349,82 @@ export const seedGlobalSystemRoles = async () => {
 };
 
 /**
- * Ensure default system roles (SUPERADMIN and ADMIN) are seeded and available for a company.
+ * Ensure default system roles (SUPERADMIN, ADMIN) and standard 10 company business roles
+ * are seeded idempotently for the target company.
  */
 export const seedDefaultCompanyRoles = async (companyId, user = null) => {
+  const targetCompanyId = Number(companyId);
+  if (!targetCompanyId || targetCompanyId <= 0) {
+    throw new BadRequestError('A valid company ID is required to seed default roles');
+  }
+
   if (user && user.roleCode !== 'SUPERADMIN') {
-    if (user.companyId && Number(companyId) !== Number(user.companyId)) {
+    if (user.companyId && targetCompanyId !== Number(user.companyId)) {
       throw new ForbiddenError('You do not have permission to seed default roles for another company');
     }
   }
 
-  if (companyId) {
-    const company = await companyRepository.findById(companyId);
-    if (!company) {
-      throw new NotFoundError(`Company with ID ${companyId} not found`);
+  const company = await companyRepository.findById(targetCompanyId);
+  if (!company) {
+    throw new NotFoundError(`Company with ID ${targetCompanyId} not found`);
+  }
+
+  const systemRoles = await seedGlobalSystemRoles();
+  const existingCompanyRoles = await roleRepository.findByCompanyId(targetCompanyId, false);
+  const existingCodes = new Set(
+    existingCompanyRoles.map((r) => String(r.role_code || '').trim().toUpperCase())
+  );
+  const existingNames = new Set(
+    existingCompanyRoles.map((r) => String(r.role_name || '').trim().toLowerCase())
+  );
+
+  const companyRoles = [];
+  let createdCount = 0;
+
+  for (const preset of DEFAULT_COMPANY_ROLES) {
+    const codeKey = preset.role_code.toUpperCase();
+    const nameKey = preset.role_name.toLowerCase();
+
+    const matched = existingCompanyRoles.find(
+      (r) =>
+        String(r.role_code || '').trim().toUpperCase() === codeKey ||
+        String(r.role_name || '').trim().toLowerCase() === nameKey
+    );
+
+    if (matched) {
+      companyRoles.push(toRoleDTO(matched));
+      continue;
+    }
+
+    if (!existingCodes.has(codeKey) && !existingNames.has(nameKey)) {
+      const created = await roleRepository.create({
+        company_id: targetCompanyId,
+        role_code: preset.role_code,
+        role_name: preset.role_name,
+        description: preset.description,
+        is_system_role: false,
+        is_active: true,
+        created_by: user?.id || null,
+        updated_by: user?.id || null,
+      });
+      existingCodes.add(codeKey);
+      existingNames.add(nameKey);
+      createdCount++;
+      companyRoles.push(
+        toRoleDTO({
+          ...created,
+          company_name: company.company_name || null,
+        })
+      );
     }
   }
-  return seedGlobalSystemRoles();
+
+  return {
+    roles: [...systemRoles, ...companyRoles],
+    createdCount,
+    totalCount: DEFAULT_COMPANY_ROLES.length,
+    companyName: company.company_name || `Company #${targetCompanyId}`,
+  };
 };
 
 

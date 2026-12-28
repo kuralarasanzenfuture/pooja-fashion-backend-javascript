@@ -47,7 +47,7 @@ export const getById = async (req, res, next) => {
 export const create = async (req, res, next) => {
   try {
     const createdBy = req.user?.id || null;
-    const user = await userService.createUser(req.body, createdBy, req.user);
+    const user = await userService.createUser(req.body, createdBy, req.user, req);
     return sendCreated(res, user, 'User created successfully');
   } catch (error) {
     return next(error);
@@ -60,7 +60,7 @@ export const create = async (req, res, next) => {
  */
 export const updateMyProfile = async (req, res, next) => {
   try {
-    const user = await userService.updateMyProfile(req.body, req.user);
+    const user = await userService.updateMyProfile(req.body, req.user, req);
     return sendSuccess(res, user, 'Profile updated successfully');
   } catch (error) {
     return next(error);
@@ -74,7 +74,7 @@ export const updateMyProfile = async (req, res, next) => {
 export const update = async (req, res, next) => {
   try {
     const updatedBy = req.user?.id || null;
-    const user = await userService.updateUser(req.params.id, req.body, updatedBy, req.user);
+    const user = await userService.updateUser(req.params.id, req.body, updatedBy, req.user, req);
     return sendSuccess(res, user, 'User updated successfully');
   } catch (error) {
     return next(error);
@@ -87,7 +87,7 @@ export const update = async (req, res, next) => {
  */
 export const changeMyPassword = async (req, res, next) => {
   try {
-    const result = await userService.changePassword(req.user.id, req.body, req.user);
+    const result = await userService.changePassword(req.user.id, req.body, req.user, req);
     return sendSuccess(res, null, result.message);
   } catch (error) {
     return next(error);
@@ -100,7 +100,7 @@ export const changeMyPassword = async (req, res, next) => {
  */
 export const changePassword = async (req, res, next) => {
   try {
-    const result = await userService.changePassword(req.params.id, req.body, req.user);
+    const result = await userService.changePassword(req.params.id, req.body, req.user, req);
     return sendSuccess(res, null, result.message);
   } catch (error) {
     return next(error);
@@ -114,7 +114,7 @@ export const changePassword = async (req, res, next) => {
 export const activateUser = async (req, res, next) => {
   try {
     const updatedBy = req.user?.id || null;
-    const user = await userService.activateUser(req.params.id, updatedBy, req.user);
+    const user = await userService.activateUser(req.params.id, updatedBy, req.user, req);
     return sendSuccess(res, user, 'User account activated successfully');
   } catch (error) {
     return next(error);
@@ -128,7 +128,7 @@ export const activateUser = async (req, res, next) => {
 export const deactivateUser = async (req, res, next) => {
   try {
     const updatedBy = req.user?.id || null;
-    const user = await userService.deactivateUser(req.params.id, updatedBy, req.user);
+    const user = await userService.deactivateUser(req.params.id, updatedBy, req.user, req);
     return sendSuccess(res, user, 'User account deactivated successfully');
   } catch (error) {
     return next(error);
@@ -142,7 +142,7 @@ export const deactivateUser = async (req, res, next) => {
 export const blockUser = async (req, res, next) => {
   try {
     const updatedBy = req.user?.id || null;
-    const user = await userService.blockUser(req.params.id, updatedBy, req.user);
+    const user = await userService.blockUser(req.params.id, updatedBy, req.user, req);
     return sendSuccess(res, user, 'User account blocked successfully');
   } catch (error) {
     return next(error);
@@ -156,7 +156,7 @@ export const blockUser = async (req, res, next) => {
 export const unblockUser = async (req, res, next) => {
   try {
     const updatedBy = req.user?.id || null;
-    const user = await userService.unblockUser(req.params.id, updatedBy, req.user);
+    const user = await userService.unblockUser(req.params.id, updatedBy, req.user, req);
     return sendSuccess(res, user, 'User account unblocked successfully');
   } catch (error) {
     return next(error);
@@ -175,7 +175,8 @@ export const updateStatus = async (req, res, next) => {
       req.body.status,
       req.body.lock_minutes,
       updatedBy,
-      req.user
+      req.user,
+      req
     );
     return sendSuccess(res, user, 'User status updated successfully');
   } catch (error) {

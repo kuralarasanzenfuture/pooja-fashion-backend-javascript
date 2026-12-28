@@ -11,6 +11,11 @@ import branchAddressRoutes from '../modules/branches/branchAddresses/branchAddre
 import branchContactRoutes from '../modules/branches/branchContacts/branchContact.routes.js';
 import roleRoutes from '../modules/roles/role.routes.js';
 import userRoutes from '../modules/users/user.routes.js';
+import {
+  userSessionsRoutes,
+  loginHistoryRoutes,
+  passwordHistoryRoutes,
+} from '../modules/users/security/userSecurity.routes.js';
 import productMasterRoutes from '../modules/product-master/productMaster.routes.js';
 import brandRoutes from '../modules/product-master/brands/brand.routes.js';
 import sizeGroupRoutes from '../modules/product-master/sizeGroups/sizeGroup.routes.js';
@@ -97,6 +102,13 @@ import employeeManagementRoutes, {
   employeeDashboardRoutes,
   attendanceReportsRoutes,
 } from '../modules/employeeManagement/employeeManagement.routes.js';
+import permissionsRoutes, {
+  moduleRoutes,
+  moduleActionRoutes,
+  rolePermissionRoutes,
+  userPermissionRoutes,
+} from '../modules/permissions/permissions.routes.js';
+import auditLogRoutes from '../modules/auditLogs/auditLog.routes.js';
 import authRoutes from '../modules/auth/auth.routes.js';
 
 const router = Router();
@@ -121,6 +133,12 @@ router.use('/branch-addresses', branchAddressRoutes);
 router.use('/branch-contacts', branchContactRoutes);
 router.use('/roles', roleRoutes);
 router.use('/users', userRoutes);
+router.use('/user-sessions', userSessionsRoutes);
+router.use('/user_sessions', userSessionsRoutes);
+router.use('/login-history', loginHistoryRoutes);
+router.use('/login_history', loginHistoryRoutes);
+router.use('/password-history', passwordHistoryRoutes);
+router.use('/password_history', passwordHistoryRoutes);
 router.use('/employees', employeeRoutes);
 router.use('/brands', brandRoutes);
 router.use('/size-groups', sizeGroupRoutes);
@@ -223,6 +241,17 @@ router.use('/attendance-reports', attendanceReportsRoutes);
 router.use('/attendance_reports', attendanceReportsRoutes);
 router.use('/employee-attendance-reports', attendanceReportsRoutes);
 router.use('/employee-management', employeeManagementRoutes);
+router.use('/modules', moduleRoutes);
+router.use('/module-actions', moduleActionRoutes);
+router.use('/modules-actions', moduleActionRoutes);
+router.use('/module_actions', moduleActionRoutes);
+router.use('/role-permissions', rolePermissionRoutes);
+router.use('/role_permissions', rolePermissionRoutes);
+router.use('/user-permissions', userPermissionRoutes);
+router.use('/user_permissions', userPermissionRoutes);
+router.use('/permissions', permissionsRoutes);
+router.use('/audit-logs', auditLogRoutes);
+router.use('/audit_logs', auditLogRoutes);
 
 // v1 API aliases
 router.use('/v1/products', productRoutes);
@@ -301,5 +330,15 @@ router.use('/v1/employee-dashboard', employeeDashboardRoutes);
 router.use('/v1/attendance-reports', attendanceReportsRoutes);
 router.use('/v1/employee-attendance-reports', attendanceReportsRoutes);
 router.use('/v1/employee-management', employeeManagementRoutes);
+router.use('/v1/modules', moduleRoutes);
+router.use('/v1/module-actions', moduleActionRoutes);
+router.use('/v1/modules-actions', moduleActionRoutes);
+router.use('/v1/role-permissions', rolePermissionRoutes);
+router.use('/v1/user-permissions', userPermissionRoutes);
+router.use('/v1/permissions', permissionsRoutes);
+router.use('/v1/user-sessions', userSessionsRoutes);
+router.use('/v1/login-history', loginHistoryRoutes);
+router.use('/v1/password-history', passwordHistoryRoutes);
+router.use('/v1/audit-logs', auditLogRoutes);
 
 export default router;

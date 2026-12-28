@@ -630,7 +630,12 @@ export const manualCheckInAttendance = async (data, userOrId = null, requestCont
 
     const fullRow = await repo.findAttendanceById(upserted.id, client);
     const extId = `att-sheet-${attendanceDate}-${Number(employee.id)}-check_in`;
-    const logRow = await logRepo.findAttendanceLogByExternalEvent(companyId, 'manual', extId, client);
+    const logRow = await logRepo.findAttendanceLogByExternalEvent(
+      companyId,
+      'manual',
+      extId,
+      client
+    );
 
     await recordAuditLog({
       client,
@@ -786,7 +791,12 @@ export const manualCheckOutAttendance = async (data, userOrId = null, requestCon
 
     const fullRow = await repo.findAttendanceById(upserted.id, client);
     const extId = `att-sheet-${attendanceDate}-${Number(employee.id)}-check_out`;
-    const logRow = await logRepo.findAttendanceLogByExternalEvent(companyId, 'manual', extId, client);
+    const logRow = await logRepo.findAttendanceLogByExternalEvent(
+      companyId,
+      'manual',
+      extId,
+      client
+    );
 
     await recordAuditLog({
       client,

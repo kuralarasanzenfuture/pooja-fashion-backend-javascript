@@ -115,12 +115,17 @@ export const deleteRole = async (req, res, next) => {
 
 /**
  * POST /api/roles/company/:companyId/seed-defaults
- * Seed default system roles (SuperAdmin only).
+ * Seed default company roles & baseline system roles (Admin and SuperAdmin).
  */
 export const seedDefaults = async (req, res, next) => {
   try {
-    const roles = await roleService.seedDefaultCompanyRoles(req.params.companyId, req.user);
-    return sendSuccess(res, roles, 'Default system roles seeded successfully');
+    const result = await roleService.seedDefaultCompanyRoles(req.params.companyId, req.user);
+    const created = result.createdCount ?? 0;
+    const message =
+      created > 0
+        ? `Seeded ${created} new default role(s) for ${result.companyName} (${result.totalCount} total standard roles ensured).`
+        : `All ${result.totalCount} standard company roles are already active for ${result.companyName}.`;
+    return sendSuccess(res, result.roles, message);
   } catch (error) {
     return next(error);
   }

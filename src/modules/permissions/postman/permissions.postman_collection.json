@@ -1,0 +1,299 @@
+{
+  "info": {
+    "_postman_id": "pooja-fashion-permissions-v1",
+    "name": "Pooja Fashion - Permissions (Modules, Actions, Role & User Access)",
+    "description": "Complete Postman v2.1 collection covering all 40 endpoints across Modules, Module Actions, Role Permissions, and User Permissions Overrides.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{auth_token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "0. Authentication & Token Setup",
+      "item": [
+        {
+          "name": "Login (Auto-Save JWT Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const token = pm.response.json()?.data?.tokens?.accessToken;",
+                  "  if (token) pm.collectionVariables.set('auth_token', token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"identifier\": \"superadmin\",\n  \"password\": \"SuperAdmin@123\"\n}" },
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Modules Master",
+      "item": [
+        {
+          "name": "1.1 Seed Default ERP Modules & Actions",
+          "request": { "method": "POST", "url": { "raw": "{{base_url}}/api/modules/seed-defaults", "host": ["{{base_url}}"], "path": ["api", "modules", "seed-defaults"] } }
+        },
+        {
+          "name": "1.2 Create Module",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json()?.data; if (d?.id) pm.collectionVariables.set('module_id', String(d.id));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Loyalty Program\",\n  \"code\": \"LOYALTY_PROGRAM\",\n  \"description\": \"Customer loyalty points and rewards\",\n  \"parent_id\": null,\n  \"sort_order\": 85,\n  \"is_active\": true\n}" },
+            "url": { "raw": "{{base_url}}/api/modules", "host": ["{{base_url}}"], "path": ["api", "modules"] }
+          }
+        },
+        {
+          "name": "1.3 List Modules (Paginated)",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/modules?page=1&limit=20", "host": ["{{base_url}}"], "path": ["api", "modules"] } }
+        },
+        {
+          "name": "1.4 Get All Modules (Flat)",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/modules/all", "host": ["{{base_url}}"], "path": ["api", "modules", "all"] } }
+        },
+        {
+          "name": "1.5 Get Modules Tree",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/modules/tree?include_actions=true", "host": ["{{base_url}}"], "path": ["api", "modules", "tree"] } }
+        },
+        {
+          "name": "1.6 Get Module Stats",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/modules/stats", "host": ["{{base_url}}"], "path": ["api", "modules", "stats"] } }
+        },
+        {
+          "name": "1.7 Check Module Code Availability",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/modules/check-code?code=PRODUCTS", "host": ["{{base_url}}"], "path": ["api", "modules", "check-code"] } }
+        },
+        {
+          "name": "1.8 Get Module by ID",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/modules/{{module_id}}", "host": ["{{base_url}}"], "path": ["api", "modules", "{{module_id}}"] } }
+        },
+        {
+          "name": "1.9 Update Module",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Loyalty & Rewards Program\",\n  \"sort_order\": 86\n}" },
+            "url": { "raw": "{{base_url}}/api/modules/{{module_id}}", "host": ["{{base_url}}"], "path": ["api", "modules", "{{module_id}}"] }
+          }
+        },
+        {
+          "name": "1.10 Toggle Module Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"is_active\": true\n}" },
+            "url": { "raw": "{{base_url}}/api/modules/{{module_id}}/status", "host": ["{{base_url}}"], "path": ["api", "modules", "{{module_id}}", "status"] }
+          }
+        },
+        {
+          "name": "1.11 Delete Module",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/modules/{{module_id}}", "host": ["{{base_url}}"], "path": ["api", "modules", "{{module_id}}"] } }
+        }
+      ]
+    },
+    {
+      "name": "2. Module Actions",
+      "item": [
+        {
+          "name": "2.1 Create Module Action",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json()?.data; if (d?.id) pm.collectionVariables.set('action_id', String(d.id));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"module_id\": {{module_id}},\n  \"action_code\": \"VIEW\",\n  \"action_name\": \"View\",\n  \"description\": \"View module records\"\n}" },
+            "url": { "raw": "{{base_url}}/api/module-actions", "host": ["{{base_url}}"], "path": ["api", "module-actions"] }
+          }
+        },
+        {
+          "name": "2.2 Bulk Create Actions for Module",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"module_id\": {{module_id}},\n  \"actions\": [\"VIEW\", \"CREATE\", \"EDIT\", \"DELETE\"]\n}" },
+            "url": { "raw": "{{base_url}}/api/module-actions/bulk", "host": ["{{base_url}}"], "path": ["api", "module-actions", "bulk"] }
+          }
+        },
+        {
+          "name": "2.3 List Module Actions (Paginated)",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/module-actions?page=1&limit=20", "host": ["{{base_url}}"], "path": ["api", "module-actions"] } }
+        },
+        {
+          "name": "2.4 Get All Module Actions",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/module-actions/all", "host": ["{{base_url}}"], "path": ["api", "module-actions", "all"] } }
+        },
+        {
+          "name": "2.5 Get Module Actions Tree",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/module-actions/tree", "host": ["{{base_url}}"], "path": ["api", "module-actions", "tree"] } }
+        },
+        {
+          "name": "2.6 Get Module Actions Flat Matrix",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/module-actions/flat", "host": ["{{base_url}}"], "path": ["api", "module-actions", "flat"] } }
+        },
+        {
+          "name": "2.7 Get Module Action Stats",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/module-actions/stats", "host": ["{{base_url}}"], "path": ["api", "module-actions", "stats"] } }
+        },
+        {
+          "name": "2.8 Get Actions by Module ID",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/module-actions/module/{{module_id}}", "host": ["{{base_url}}"], "path": ["api", "module-actions", "module", "{{module_id}}"] } }
+        },
+        {
+          "name": "2.9 Get Module Action by ID",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/module-actions/{{action_id}}", "host": ["{{base_url}}"], "path": ["api", "module-actions", "{{action_id}}"] } }
+        },
+        {
+          "name": "2.10 Update Module Action",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"action_name\": \"View & Read\"\n}" },
+            "url": { "raw": "{{base_url}}/api/module-actions/{{action_id}}", "host": ["{{base_url}}"], "path": ["api", "module-actions", "{{action_id}}"] }
+          }
+        },
+        {
+          "name": "2.11 Toggle Module Action Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"is_active\": true\n}" },
+            "url": { "raw": "{{base_url}}/api/module-actions/{{action_id}}/status", "host": ["{{base_url}}"], "path": ["api", "module-actions", "{{action_id}}", "status"] }
+          }
+        },
+        {
+          "name": "2.12 Delete Module Action",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/module-actions/{{action_id}}", "host": ["{{base_url}}"], "path": ["api", "module-actions", "{{action_id}}"] } }
+        }
+      ]
+    },
+    {
+      "name": "3. Role Permissions",
+      "item": [
+        {
+          "name": "3.1 Get Role Permission Stats",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/role-permissions/stats?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "role-permissions", "stats"] } }
+        },
+        {
+          "name": "3.2 Bulk Upsert Role Permissions",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"role_id\": {{role_id}},\n  \"permissions\": [\n    { \"action_id\": {{action_id}}, \"is_allowed\": true }\n  ]\n}" },
+            "url": { "raw": "{{base_url}}/api/role-permissions/bulk", "host": ["{{base_url}}"], "path": ["api", "role-permissions", "bulk"] }
+          }
+        },
+        {
+          "name": "3.3 Copy Permissions Between Roles",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"source_role_id\": 3,\n  \"target_role_id\": {{role_id}},\n  \"overwrite\": true\n}" },
+            "url": { "raw": "{{base_url}}/api/role-permissions/copy", "host": ["{{base_url}}"], "path": ["api", "role-permissions", "copy"] }
+          }
+        },
+        {
+          "name": "3.4 Apply Preset to Role",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"preset_code\": \"CASHIER\"\n}" },
+            "url": { "raw": "{{base_url}}/api/role-permissions/role/{{role_id}}/apply-preset", "host": ["{{base_url}}"], "path": ["api", "role-permissions", "role", "{{role_id}}", "apply-preset"] }
+          }
+        },
+        {
+          "name": "3.5 Get Role Permissions Tree",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/role-permissions/role/{{role_id}}/tree", "host": ["{{base_url}}"], "path": ["api", "role-permissions", "role", "{{role_id}}", "tree"] } }
+        },
+        {
+          "name": "3.6 Get Role Permissions Flat",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/role-permissions/role/{{role_id}}", "host": ["{{base_url}}"], "path": ["api", "role-permissions", "role", "{{role_id}}"] } }
+        },
+        {
+          "name": "3.7 Toggle Single Role Action Permission",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"is_allowed\": true\n}" },
+            "url": { "raw": "{{base_url}}/api/role-permissions/role/{{role_id}}/action/{{action_id}}", "host": ["{{base_url}}"], "path": ["api", "role-permissions", "role", "{{role_id}}", "action", "{{action_id}}"] }
+          }
+        },
+        {
+          "name": "3.8 Delete Single Role Action Permission",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/role-permissions/role/{{role_id}}/action/{{action_id}}", "host": ["{{base_url}}"], "path": ["api", "role-permissions", "role", "{{role_id}}", "action", "{{action_id}}"] } }
+        }
+      ]
+    },
+    {
+      "name": "4. User Permissions & /me Access",
+      "item": [
+        {
+          "name": "4.1 Get My Effective Permissions Summary",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/user-permissions/me", "host": ["{{base_url}}"], "path": ["api", "user-permissions", "me"] } }
+        },
+        {
+          "name": "4.2 Get My Effective Permissions Tree",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/user-permissions/me/tree", "host": ["{{base_url}}"], "path": ["api", "user-permissions", "me", "tree"] } }
+        },
+        {
+          "name": "4.3 Get User Permission Stats",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/user-permissions/stats?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "user-permissions", "stats"] } }
+        },
+        {
+          "name": "4.4 Bulk Upsert User Permission Overrides",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"user_id\": {{user_id}},\n  \"permissions\": [\n    { \"action_id\": {{action_id}}, \"is_allowed\": false }\n  ]\n}" },
+            "url": { "raw": "{{base_url}}/api/user-permissions/bulk", "host": ["{{base_url}}"], "path": ["api", "user-permissions", "bulk"] }
+          }
+        },
+        {
+          "name": "4.5 Get User Effective Permissions Tree",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/user-permissions/user/{{user_id}}/tree", "host": ["{{base_url}}"], "path": ["api", "user-permissions", "user", "{{user_id}}", "tree"] } }
+        },
+        {
+          "name": "4.6 Get User Effective Permissions Flat",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/user-permissions/user/{{user_id}}", "host": ["{{base_url}}"], "path": ["api", "user-permissions", "user", "{{user_id}}"] } }
+        },
+        {
+          "name": "4.7 Set Single User Action Override",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"company_id\": {{company_id}},\n  \"is_allowed\": true\n}" },
+            "url": { "raw": "{{base_url}}/api/user-permissions/user/{{user_id}}/action/{{action_id}}", "host": ["{{base_url}}"], "path": ["api", "user-permissions", "user", "{{user_id}}", "action", "{{action_id}}"] }
+          }
+        },
+        {
+          "name": "4.8 Remove Single User Action Override",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/user-permissions/user/{{user_id}}/action/{{action_id}}?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "user-permissions", "user", "{{user_id}}", "action", "{{action_id}}"] } }
+        },
+        {
+          "name": "4.9 Clear All User Overrides",
+          "request": { "method": "DELETE", "url": { "raw": "{{base_url}}/api/user-permissions/user/{{user_id}}/overrides?company_id={{company_id}}", "host": ["{{base_url}}"], "path": ["api", "user-permissions", "user", "{{user_id}}", "overrides"] } }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:5000" },
+    { "key": "auth_token", "value": "" },
+    { "key": "company_id", "value": "1" },
+    { "key": "module_id", "value": "1" },
+    { "key": "action_id", "value": "1" },
+    { "key": "role_id", "value": "3" },
+    { "key": "user_id", "value": "2" }
+  ]
+}
