@@ -48,6 +48,8 @@
     statPatch: document.getElementById('statPatch'),
     statDelete: document.getElementById('statDelete'),
     statAvgDuration: document.getElementById('statAvgDuration'),
+    statAvgSize: document.getElementById('statAvgSize'),
+    statRateLimited: document.getElementById('statRateLimited'),
 
     // Modal
     modalOverlay: document.getElementById('modalOverlay'),
@@ -61,6 +63,8 @@
     infoCategory: document.getElementById('infoCategory'),
     infoSubcategory: document.getElementById('infoSubcategory'),
     infoDuration: document.getElementById('infoDuration'),
+    infoResponseSize: document.getElementById('infoResponseSize'),
+    infoRequestSize: document.getElementById('infoRequestSize'),
     infoController: document.getElementById('infoController'),
     infoService: document.getElementById('infoService'),
 
@@ -70,10 +74,23 @@
     sectionHeaders: document.getElementById('sectionHeaders'),
     requestBodyBox: document.getElementById('requestBodyBox'),
     responseBodyBox: document.getElementById('responseBodyBox'),
+    reqSizeBadge: document.getElementById('reqSizeBadge'),
+    resSizeBadge: document.getElementById('resSizeBadge'),
     errorSection: document.getElementById('errorSection'),
     errorType: document.getElementById('errorType'),
     errorMessage: document.getElementById('errorMessage'),
     errorLocation: document.getElementById('errorLocation'),
+    rateLimitSection: document.getElementById('rateLimitSection'),
+    rlIcon: document.getElementById('rlIcon'),
+    rlNameBadge: document.getElementById('rlNameBadge'),
+    rlStateBadge: document.getElementById('rlStateBadge'),
+    rlSummaryText: document.getElementById('rlSummaryText'),
+    rlProgressWrap: document.getElementById('rlProgressWrap'),
+    rlProgressFill: document.getElementById('rlProgressFill'),
+    rlPolicy: document.getElementById('rlPolicy'),
+    rlAttempts: document.getElementById('rlAttempts'),
+    rlRemaining: document.getElementById('rlRemaining'),
+    rlResetAt: document.getElementById('rlResetAt'),
 
     // Copy buttons
     btnCopyReqId: document.getElementById('btnCopyReqId'),
@@ -113,12 +130,125 @@
     return 'slow';
   }
 
+  // Format payload byte size consistently with backend
+  function formatBytes(bytes = 0) {
+    const num = Number(bytes);
+    if (!Number.isFinite(num) || num <= 0) return '0 B';
+    if (num < 1024) return `${Math.round(num)} B`;
+    if (num < 1024 * 1024) return `${(num / 1024).toFixed(1)} KB`;
+    if (num < 1024 * 1024 * 1024) return `${(num / (1024 * 1024)).toFixed(2)} MB`;
+    return `${(num / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  }
+
+  function getByteSizeOfValue(val) {
+    if (val === null || val === undefined) return 0;
+    try {
+      const str = typeof val === 'string' ? val : JSON.stringify(val);
+      return new Blob([str]).size;
+    } catch {
+      return 0;
+    }
+  }
+
+  function resolveResponseBytes(log) {
+    if (log && log.responseSize !== undefined && log.responseSize !== null) {
+      return Math.max(0, Number(log.responseSize) || 0);
+    }
+    if (log && (log.status === 204 || log.status === 304)) return 0;
+    return getByteSizeOfValue(log?.responseBody);
+  }
+
+  function resolveRequestBytes(log) {
+    if (log && log.requestSize !== undefined && log.requestSize !== null) {
+      return Math.max(0, Number(log.requestSize) || 0);
+    }
+    return getByteSizeOfValue(log?.requestBody);
+  }
+
+  function getSizeClass(bytes) {
+    if (bytes < 50 * 1024) return 'size-sm';
+    if (bytes < 500 * 1024) return 'size-md';
+    return 'size-lg';
+  }
+
   // Determine Status CSS class
   function getStatusClass(status) {
+    if (status === 429) return 's-429';
     if (status >= 200 && status < 300) return 's-2xx';
     if (status >= 300 && status < 400) return 's-3xx';
     if (status >= 400 && status < 500) return 's-4xx';
     return 's-5xx';
+  }
+
+  function resolveRateLimit(log) {
+    if (!log) return null;
+    if (log.rateLimit && typeof log.rateLimit === 'object') {
+      return log.rateLimit;
+    }
+    const bodyRateLimit = log.responseBody && log.responseBody.rateLimit;
+    if (bodyRateLimit && typeof bodyRateLimit === 'object') {
+      return bodyRateLimit;
+    }
+    if (log.status === 429) {
+      return {
+        name: 'rate-limiter',
+        maxAttempts: null,
+        attemptsUsed: null,
+        remainingAttempts: 0,
+        usedPercent: 100,
+        isLimitReached: true,
+        isBlocked: true,
+        resetAt: null,
+        retryAfterSeconds: log.responseBody?.retryAfter ?? null,
+        code: log.responseBody?.code || 'RATE_LIMIT_EXCEEDED',
+      };
+    }
+    return null;
+  }
+
+  function renderRateLimitBadge(log) {
+    const rl = resolveRateLimit(log);
+    if (!rl) {
+      return '<span class="badge-rl rl-none">-</span>';
+    }
+
+    const name = rl.name || 'rate-limiter';
+    const isBlocked = Boolean(rl.isBlocked || log.status === 429);
+    const max = rl.maxAttempts;
+    const used = rl.attemptsUsed;
+    const remaining = rl.remainingAttempts;
+    const hasCounts = max !== null && max !== undefined && used !== null && used !== undefined;
+
+    let badgeClass = 'rl-ok';
+    if (isBlocked) {
+      badgeClass = 'rl-blocked';
+    } else if (rl.isLimitReached || remaining === 0 || (rl.usedPercent !== null && rl.usedPercent >= 60)) {
+      badgeClass = 'rl-warn';
+    }
+
+    let label = `${name}`;
+    if (isBlocked) {
+      if (hasCounts) {
+        const reqSuffix = rl.requestAttempt ? ` (#${rl.requestAttempt})` : '';
+        label = `${name} · BLOCKED ${used}/${max}${reqSuffix}`;
+      } else {
+        label = `${name} · BLOCKED (429)`;
+      }
+    } else if (hasCounts && remaining !== null && remaining !== undefined) {
+      label = `${name} · ${remaining}/${max} left`;
+    } else if (remaining !== null && remaining !== undefined) {
+      label = `${name} · ${remaining} left`;
+    }
+
+    const tooltipParts = [`Limiter: ${name}`];
+    if (hasCounts) tooltipParts.push(`Used: ${used}/${max}`);
+    if (remaining !== null && remaining !== undefined) tooltipParts.push(`Remaining: ${remaining}`);
+    if (rl.retryAfterSeconds !== null && rl.retryAfterSeconds !== undefined) {
+      tooltipParts.push(`Retry After: ${rl.retryAfterSeconds}s`);
+    }
+    if (rl.resetAt) tooltipParts.push(`Reset: ${rl.resetAt}`);
+
+    return `<span class="badge-rl ${badgeClass}" title="${escapeHtml(tooltipParts.join(' | '))}">${escapeHtml(label)}</span>`;
   }
 
   // ==========================================
@@ -246,6 +376,8 @@
         if (status === '2xx' && (item.status < 200 || item.status >= 300)) return false;
         if (status === '3xx' && (item.status < 300 || item.status >= 400)) return false;
         if (status === '4xx' && (item.status < 400 || item.status >= 500)) return false;
+        if (status === '429' && item.status !== 429 && !item.rateLimit?.isBlocked) return false;
+        if (status === 'rate-tracked' && !resolveRateLimit(item)) return false;
         if (status === '5xx' && item.status < 500) return false;
         if (['success'].includes(status) && !item.success) return false;
         if (['failed'].includes(status) && item.success) return false;
@@ -258,7 +390,17 @@
         const matchCategory = item.category && item.category.toLowerCase().includes(query);
         const matchSubcategory = item.subcategory && item.subcategory.toLowerCase().includes(query);
         const matchReqId = item.requestId && item.requestId.toLowerCase().includes(query);
-        if (!matchEndpoint && !matchModule && !matchCategory && !matchSubcategory && !matchReqId) {
+        const matchLimiter = item.rateLimit?.name && item.rateLimit.name.toLowerCase().includes(query);
+        const matchErrorType = item.error?.errorType && item.error.errorType.toLowerCase().includes(query);
+        if (
+          !matchEndpoint &&
+          !matchModule &&
+          !matchCategory &&
+          !matchSubcategory &&
+          !matchReqId &&
+          !matchLimiter &&
+          !matchErrorType
+        ) {
           return false;
         }
       }
@@ -288,6 +430,11 @@
       .map((log) => {
         const durationClass = getDurationClass(log.duration);
         const statusClass = getStatusClass(log.status);
+        const resBytes = resolveResponseBytes(log);
+        const reqBytes = resolveRequestBytes(log);
+        const resSizeLabel = log.responseSizeFormatted || log.sizeFormatted || formatBytes(resBytes);
+        const reqSizeLabel = log.requestSizeFormatted || formatBytes(reqBytes);
+        const sizeClass = getSizeClass(resBytes);
         const isNew = highlightId && log.id === highlightId ? 'new-entry' : '';
 
         return `
@@ -299,7 +446,9 @@
             <td class="col-subcategory">${escapeHtml(log.subcategory || '-')}</td>
             <td class="col-endpoint" title="${escapeHtml(log.endpoint)}">${escapeHtml(log.endpoint)}</td>
             <td><span class="badge-status ${statusClass}">${escapeHtml(log.status)} ${escapeHtml(log.statusText)}</span></td>
+            <td class="col-rate-limit">${renderRateLimitBadge(log)}</td>
             <td class="col-duration ${durationClass}">${escapeHtml(log.duration)}ms</td>
+            <td class="col-size ${sizeClass}" title="Response: ${escapeHtml(resSizeLabel)} (${resBytes} B) | Request: ${escapeHtml(reqSizeLabel)} (${reqBytes} B)">${escapeHtml(resSizeLabel)}</td>
             <td><button class="btn btn-secondary btn-view" data-id="${escapeHtml(log.id)}">Inspect</button></td>
           </tr>
         `;
@@ -316,7 +465,9 @@
   function recalculateStatsAndModules() {
     let successful = 0;
     let failed = 0;
+    let rateLimited = 0;
     let totalDuration = 0;
+    let totalSize = 0;
     const methods = { GET: 0, POST: 0, PUT: 0, PATCH: 0, DELETE: 0 };
     const modulesSet = new Set();
 
@@ -324,7 +475,12 @@
       if (log.success) successful++;
       else failed++;
 
+      if (log.status === 429 || log.rateLimit?.isBlocked) {
+        rateLimited++;
+      }
+
       totalDuration += log.duration || 0;
+      totalSize += resolveResponseBytes(log);
 
       if (methods[log.method] !== undefined) {
         methods[log.method]++;
@@ -336,13 +492,17 @@
 
     const total = state.logs.length;
     const avgDuration = total > 0 ? (totalDuration / total).toFixed(1) : '0';
+    const avgResponseSize = total > 0 ? Math.round(totalSize / total) : 0;
 
     updateStats({
       total,
       successful,
       failed,
+      rateLimited,
       methods,
       avgDuration,
+      avgResponseSize,
+      avgResponseSizeFormatted: formatBytes(avgResponseSize),
     });
 
     updateModuleFilterOptions(Array.from(modulesSet).sort());
@@ -353,12 +513,19 @@
     elements.statTotal.textContent = stats.total || 0;
     elements.statSuccess.textContent = stats.successful || 0;
     elements.statFailed.textContent = stats.failed || 0;
+    if (elements.statRateLimited) {
+      elements.statRateLimited.textContent = stats.rateLimited || 0;
+    }
     elements.statGet.textContent = stats.methods?.GET || 0;
     elements.statPost.textContent = stats.methods?.POST || 0;
     elements.statPut.textContent = stats.methods?.PUT || 0;
     elements.statPatch.textContent = stats.methods?.PATCH || 0;
     elements.statDelete.textContent = stats.methods?.DELETE || 0;
     elements.statAvgDuration.textContent = `${stats.avgDuration || 0}ms`;
+    if (elements.statAvgSize) {
+      elements.statAvgSize.textContent =
+        stats.avgResponseSizeFormatted || formatBytes(stats.avgResponseSize || 0);
+    }
   }
 
   function updateModuleFilterOptions(modulesList = []) {
@@ -398,7 +565,20 @@
     elements.infoModule.textContent = log.module || '-';
     elements.infoCategory.textContent = log.category || '-';
     elements.infoSubcategory.textContent = log.subcategory || '-';
+    const resBytes = resolveResponseBytes(log);
+    const reqBytes = resolveRequestBytes(log);
+    const resSizeLabel = log.responseSizeFormatted || log.sizeFormatted || formatBytes(resBytes);
+    const reqSizeLabel = log.requestSizeFormatted || formatBytes(reqBytes);
+
     elements.infoDuration.textContent = `${log.duration}ms`;
+    if (elements.infoResponseSize) {
+      elements.infoResponseSize.textContent = `${resSizeLabel} (${resBytes} B)`;
+    }
+    if (elements.infoRequestSize) {
+      elements.infoRequestSize.textContent = `${reqSizeLabel} (${reqBytes} B)`;
+    }
+    if (elements.reqSizeBadge) elements.reqSizeBadge.textContent = reqSizeLabel;
+    if (elements.resSizeBadge) elements.resSizeBadge.textContent = resSizeLabel;
     elements.infoController.textContent = log.controller || '-';
     elements.infoService.textContent = log.service || '-';
 
@@ -410,6 +590,101 @@
     // Request & Response JSON
     elements.requestBodyBox.textContent = formatJson(log.requestBody);
     elements.responseBodyBox.textContent = formatJson(log.responseBody);
+
+    // Rate Limit Tracking Section
+    const rl = resolveRateLimit(log);
+    if (elements.rateLimitSection) {
+      if (rl) {
+        const isBlocked = Boolean(rl.isBlocked || log.status === 429);
+        const isExhausted = Boolean(rl.isLimitReached || rl.remainingAttempts === 0);
+        const bannerVariant = isBlocked ? 'rl-blocked' : isExhausted || (rl.usedPercent ?? 0) >= 60 ? 'rl-warn' : '';
+        elements.rateLimitSection.style.display = 'block';
+        elements.rateLimitSection.className = `rl-banner ${bannerVariant}`.trim();
+
+        if (elements.rlIcon) {
+          elements.rlIcon.textContent = isBlocked ? '⛔' : isExhausted ? '⚠️' : '🛡️';
+        }
+        if (elements.rlNameBadge) {
+          elements.rlNameBadge.textContent = rl.name || 'rate-limiter';
+        }
+        if (elements.rlStateBadge) {
+          elements.rlStateBadge.className = `badge-rl ${isBlocked ? 'rl-blocked' : isExhausted ? 'rl-warn' : 'rl-ok'}`;
+          elements.rlStateBadge.textContent = isBlocked
+            ? 'BLOCKED (429)'
+            : isExhausted
+            ? 'LIMIT REACHED'
+            : 'ALLOWED';
+        }
+
+        const hasCounts = rl.maxAttempts !== null && rl.maxAttempts !== undefined;
+        let summary = '';
+        if (isBlocked) {
+          const reqInfo = rl.requestAttempt ? ` on attempt #${rl.requestAttempt}` : '';
+          const waitInfo =
+            rl.retryAfterSeconds !== null && rl.retryAfterSeconds !== undefined
+              ? ` Retry after ${rl.retryAfterSeconds}s.`
+              : rl.resetAt
+              ? ` Resets at ${rl.resetAt}.`
+              : '';
+          summary = hasCounts
+            ? `Request blocked${reqInfo}: all ${rl.maxAttempts} allowed attempts in window were exhausted.${waitInfo}`
+            : `Request blocked with HTTP 429 (${rl.code || 'RATE_LIMIT_EXCEEDED'}).${waitInfo}`;
+        } else if (isExhausted) {
+          summary = hasCounts
+            ? `Attempt ${rl.attemptsUsed ?? rl.maxAttempts} of ${rl.maxAttempts} used — 0 attempts remaining. Next failed request will trigger HTTP 429.`
+            : 'Remaining attempt quota has reached 0.';
+        } else if (hasCounts) {
+          summary = `${rl.attemptsUsed ?? 0} of ${rl.maxAttempts} attempts used — ${rl.remainingAttempts ?? '-'} attempts remaining in current window.`;
+        } else {
+          summary = `Rate limit policy "${rl.name || 'rate-limiter'}" is active.`;
+        }
+
+        if (elements.rlSummaryText) elements.rlSummaryText.textContent = summary;
+
+        if (elements.rlProgressWrap && elements.rlProgressFill) {
+          if (hasCounts && rl.maxAttempts > 0) {
+            const pct =
+              rl.usedPercent !== null && rl.usedPercent !== undefined
+                ? rl.usedPercent
+                : Math.min(100, Math.round(((rl.attemptsUsed || 0) / rl.maxAttempts) * 100));
+            elements.rlProgressWrap.style.display = 'block';
+            elements.rlProgressFill.style.width = `${pct}%`;
+          } else {
+            elements.rlProgressWrap.style.display = 'none';
+          }
+        }
+
+        if (elements.rlPolicy) {
+          elements.rlPolicy.textContent = rl.code ? `${rl.name || 'rate-limiter'} (${rl.code})` : rl.name || '-';
+        }
+        if (elements.rlAttempts) {
+          const reqNote = rl.requestAttempt ? ` (req #${rl.requestAttempt})` : '';
+          elements.rlAttempts.textContent = hasCounts
+            ? `${rl.attemptsUsed ?? '-'} / ${rl.maxAttempts}${reqNote}`
+            : rl.attemptsUsed !== null && rl.attemptsUsed !== undefined
+            ? `${rl.attemptsUsed}${reqNote}`
+            : '-';
+        }
+        if (elements.rlRemaining) {
+          elements.rlRemaining.textContent =
+            rl.remainingAttempts !== null && rl.remainingAttempts !== undefined
+              ? String(rl.remainingAttempts)
+              : '-';
+        }
+        if (elements.rlResetAt) {
+          const resetParts = [];
+          if (rl.retryAfterSeconds !== null && rl.retryAfterSeconds !== undefined) {
+            resetParts.push(`${rl.retryAfterSeconds}s`);
+          }
+          if (rl.resetAt) {
+            resetParts.push(rl.resetAt);
+          }
+          elements.rlResetAt.textContent = resetParts.length > 0 ? resetParts.join(' · ') : '-';
+        }
+      } else {
+        elements.rateLimitSection.style.display = 'none';
+      }
+    }
 
     // Error Section
     if (log.error) {

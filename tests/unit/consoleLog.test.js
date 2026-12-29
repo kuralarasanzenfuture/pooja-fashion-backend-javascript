@@ -2,6 +2,8 @@
  * Centralized Live API Debugging Dashboard Tests
  * Unit and Integration Verification
  */
+import fs from 'fs';
+import path from 'path';
 import { jest } from '@jest/globals';
 import express from 'express';
 import env from '../../src/config/env.js';
@@ -13,7 +15,12 @@ import {
   sanitizeHeaders,
   REDACTED_LABEL,
 } from '../../src/modules/1consoleLog/utils/sanitizeLogData.js';
-import { formatLogEntry, getStatusText } from '../../src/modules/1consoleLog/utils/logFormatter.js';
+import {
+  formatLogEntry,
+  formatByteSize,
+  calculatePayloadSize,
+  getStatusText,
+} from '../../src/modules/1consoleLog/utils/logFormatter.js';
 import { ApiLogStore } from '../../src/modules/1consoleLog/services/apiLogStore.js';
 import { ApiLogStream } from '../../src/modules/1consoleLog/services/apiLogStream.js';
 import { ConsoleLogService } from '../../src/modules/1consoleLog/consoleLog.service.js';
@@ -146,6 +153,30 @@ describe('Centralized Live API Debugging Dashboard Tests', () => {
       expect(entry.requestBody.name).toBe('Silk Sarees');
       expect(entry.requestBody.password).toBe(REDACTED_LABEL);
       expect(entry.responseBody.success).toBe(true);
+      expect(entry.requestSize).toBeGreaterThan(0);
+      expect(entry.requestSizeFormatted).toMatch(/B$/);
+      expect(entry.responseSize).toBeGreaterThan(0);
+      expect(entry.responseSizeFormatted).toBe(entry.sizeFormatted);
+    });
+
+    it('computes and formats payload sizes cleanly across B, KB, MB and 304 responses', () => {
+      expect(formatByteSize(0)).toBe('0 B');
+      expect(formatByteSize(512)).toBe('512 B');
+      expect(formatByteSize(1536)).toBe('1.5 KB');
+      expect(formatByteSize(2 * 1024 * 1024)).toBe('2.00 MB');
+
+      expect(calculatePayloadSize(Buffer.from('hello-pos'))).toBe(9);
+      expect(calculatePayloadSize('{"ok":true}')).toBe(11);
+      expect(calculatePayloadSize(null, '2048')).toBe(2048);
+
+      const entry304 = formatLogEntry({
+        req: { method: 'GET', originalUrl: '/api/auth/me' },
+        res: { statusCode: 304 },
+        responseBody: { user: 'cached' },
+        duration: 12,
+      });
+      expect(entry304.responseSize).toBe(0);
+      expect(entry304.responseSizeFormatted).toBe('0 B');
     });
 
     it('correctly maps error details when request fails', () => {
@@ -230,16 +261,19 @@ describe('Centralized Live API Debugging Dashboard Tests', () => {
       expect(store.getLogs({ search: 'categories' })).toHaveLength(5);
     });
 
-    it('calculates accurate statistics', () => {
-      store.addLog({ id: '1', method: 'GET', status: 200, success: true, duration: 10, module: 'CATEGORY' });
-      store.addLog({ id: '2', method: 'POST', status: 201, success: true, duration: 30, module: 'CATEGORY' });
-      store.addLog({ id: '3', method: 'DELETE', status: 500, success: false, duration: 20, module: 'USER' });
+    it('calculates accurate statistics including average response size', () => {
+      store.addLog({ id: '1', method: 'GET', status: 200, success: true, duration: 10, responseSize: 1024, module: 'CATEGORY' });
+      store.addLog({ id: '2', method: 'POST', status: 201, success: true, duration: 30, responseSize: 2048, module: 'CATEGORY' });
+      store.addLog({ id: '3', method: 'DELETE', status: 500, success: false, duration: 20, responseSize: 0, module: 'USER' });
 
       const stats = store.getStats();
       expect(stats.total).toBe(3);
       expect(stats.successful).toBe(2);
       expect(stats.failed).toBe(1);
       expect(stats.avgDuration).toBe(20.0);
+      expect(stats.totalResponseSize).toBe(3072);
+      expect(stats.avgResponseSize).toBe(1024);
+      expect(stats.avgResponseSizeFormatted).toBe('1.0 KB');
       expect(stats.methods.GET).toBe(1);
       expect(stats.methods.POST).toBe(1);
       expect(stats.methods.DELETE).toBe(1);
@@ -339,9 +373,28 @@ describe('Centralized Live API Debugging Dashboard Tests', () => {
 
         expect(entry.method).toBe(m);
         expect(entry.subcategory).toBe(`${m} CATEGORY`);
+        expect(entry.responseSize).toBeGreaterThan(0);
       }
 
       expect(service.getLogs().count).toBe(5);
+    });
+
+    it('renders Size column, Avg Size card, and modal size fields in dashboard HTML & client JS', () => {
+      const html = fs.readFileSync(
+        path.resolve('src/modules/1consoleLog/public/index.html'),
+        'utf8'
+      );
+      const clientJs = fs.readFileSync(
+        path.resolve('src/modules/1consoleLog/public/js/dashboard.js'),
+        'utf8'
+      );
+
+      expect(html).toContain('<th>Size</th>');
+      expect(html).toContain('id="statAvgSize"');
+      expect(html).toContain('id="infoResponseSize"');
+      expect(html).toContain('id="infoRequestSize"');
+      expect(clientJs).toContain('col-size');
+      expect(clientJs).toContain('avgResponseSizeFormatted');
     });
 
     it('getLogData controller endpoint returns JSON data and stats', () => {
@@ -487,6 +540,147 @@ describe('Centralized Live API Debugging Dashboard Tests', () => {
         expect(allow).toBe(true);
         done();
       });
+    });
+  });
+
+  // ==========================================
+  // 8. RATE LIMIT DASHBOARD TELEMETRY & UI TESTS
+  // ==========================================
+  describe('Rate Limit Telemetry & Dashboard Support', () => {
+    it('formatLogEntry captures rateLimit metadata from 429 body and response headers', () => {
+      const blockedEntry = formatLogEntry({
+        req: { method: 'POST', originalUrl: '/api/auth/login', body: { username: 'admin' } },
+        res: {
+          statusCode: 429,
+          getHeader: (name) => (name.toLowerCase() === 'retry-after' ? '895' : null),
+        },
+        responseBody: {
+          success: false,
+          status: 429,
+          code: 'AUTH_RATE_LIMIT_EXCEEDED',
+          message: 'Too many login attempts. Please wait before trying again.',
+          rateLimit: {
+            name: 'auth-login',
+            maxAttempts: 10,
+            attemptsUsed: 10,
+            requestAttempt: 11,
+            remainingAttempts: 0,
+            isLimitReached: true,
+            resetAt: '2026-12-29T10:45:00.000Z',
+          },
+        },
+        duration: 3,
+      });
+
+      expect(blockedEntry.error?.errorType).toBe('RATE_LIMIT_ERROR');
+      expect(blockedEntry.rateLimit).toEqual(
+        expect.objectContaining({
+          name: 'auth-login',
+          maxAttempts: 10,
+          attemptsUsed: 10,
+          requestAttempt: 11,
+          remainingAttempts: 0,
+          usedPercent: 100,
+          isLimitReached: true,
+          isBlocked: true,
+          retryAfterSeconds: 895,
+          code: 'AUTH_RATE_LIMIT_EXCEEDED',
+        })
+      );
+
+      const allowedHeaderEntry = formatLogEntry({
+        req: { method: 'POST', originalUrl: '/api/auth/forgot-password' },
+        res: {
+          statusCode: 200,
+          getHeader: (name) => {
+            const map = {
+              'x-sensitive-attempts-limit': 20,
+              'x-sensitive-attempts-used': 3,
+              'x-sensitive-attempts-remaining': 17,
+              'x-sensitive-attempts-reset': '2026-12-29T11:00:00.000Z',
+            };
+            return map[name.toLowerCase()] ?? null;
+          },
+        },
+        responseBody: { success: true },
+        duration: 18,
+      });
+
+      expect(allowedHeaderEntry.rateLimit).toEqual(
+        expect.objectContaining({
+          name: 'sensitive',
+          maxAttempts: 20,
+          attemptsUsed: 3,
+          remainingAttempts: 17,
+          isBlocked: false,
+          isLimitReached: false,
+        })
+      );
+    });
+
+    it('ApiLogStore tracks rateLimited stats and filters by 429 or limiter name', () => {
+      const store = new ApiLogStore(20);
+
+      store.addLog(
+        formatLogEntry({
+          req: { method: 'GET', originalUrl: '/api/products' },
+          res: { statusCode: 200 },
+          responseBody: { success: true },
+          duration: 15,
+        })
+      );
+
+      store.addLog(
+        formatLogEntry({
+          req: { method: 'POST', originalUrl: '/api/auth/login' },
+          res: {
+            statusCode: 429,
+            locals: {
+              rateLimitInfo: {
+                name: 'auth-login',
+                maxAttempts: 10,
+                attemptsUsed: 10,
+                requestAttempt: 11,
+                remainingAttempts: 0,
+                isLimitReached: true,
+                resetAt: '2026-12-29T10:45:00.000Z',
+              },
+            },
+          },
+          responseBody: { success: false, code: 'AUTH_RATE_LIMIT_EXCEEDED', message: 'Blocked' },
+          duration: 2,
+        })
+      );
+
+      const stats = store.getStats();
+      expect(stats.total).toBe(2);
+      expect(stats.rateLimited).toBe(1);
+
+      expect(store.getLogs({ status: '429' })).toHaveLength(1);
+      expect(store.getLogs({ status: 'rate_limited' })).toHaveLength(1);
+      expect(store.getLogs({ search: 'auth-login' })).toHaveLength(1);
+      expect(store.getLogs({ search: 'RATE_LIMIT_ERROR' })).toHaveLength(1);
+    });
+
+    it('dashboard HTML and JS include Rate Limit KPI card, 429 filter, table column, and inspection panel', () => {
+      const publicDir = path.resolve(process.cwd(), 'src/modules/1consoleLog/public');
+      const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+      const js = fs.readFileSync(path.join(publicDir, 'js/dashboard.js'), 'utf8');
+      const css = fs.readFileSync(path.join(publicDir, 'css/dashboard.css'), 'utf8');
+
+      expect(html).toContain('id="statRateLimited"');
+      expect(html).toContain('<option value="429">429 Rate Limited</option>');
+      expect(html).toContain('<th>Rate Limit</th>');
+      expect(html).toContain('id="rateLimitSection"');
+
+      expect(js).toContain('resolveRateLimit');
+      expect(js).toContain('renderRateLimitBadge');
+      expect(js).toContain('s-429');
+      expect(js).toContain('statRateLimited');
+      expect(js).toContain('rateLimitSection');
+
+      expect(css).toContain('.badge-status.s-429');
+      expect(css).toContain('.rl-banner');
     });
   });
 });

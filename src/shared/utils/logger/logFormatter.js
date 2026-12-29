@@ -467,6 +467,7 @@ export const formatErrorRequest = ({
   body = {},
   controller,
   service,
+  rateLimit = null,
   duration,
 }) => {
   const color = `${COLORS.bold}${COLORS.red}`;
@@ -517,6 +518,11 @@ export const formatErrorRequest = ({
     sections.push(locLines.join('\n'));
   }
 
+  // Rate Limit Details (when rate-limited or attempt-tracked)
+  if (rateLimit) {
+    sections.push(`\n${formatRateLimitSection(rateLimit)}`);
+  }
+
   // Execution Time
   if (duration !== undefined && duration !== null) {
     sections.push(`\n[EXECUTION TIME]\n${duration}ms`);
@@ -525,6 +531,96 @@ export const formatErrorRequest = ({
   sections.push(`${color}${BORDER_LINE}${COLORS.reset}`);
 
   return sections.join('\n');
+};
+
+const buildUsageProgressBar = (usedPercent = 0, width = 10) => {
+  const pct = Math.min(100, Math.max(0, Number(usedPercent) || 0));
+  const filled = Math.round((pct / 100) * width);
+  return `[${'#'.repeat(filled)}${'-'.repeat(Math.max(0, width - filled))}]`;
+};
+
+/**
+ * Format human-readable terminal [RATE LIMIT] section for logs.
+ */
+export const formatRateLimitSection = (rateLimit) => {
+  if (!rateLimit || typeof rateLimit !== 'object') return '';
+
+  const isBlocked = Boolean(rateLimit.isBlocked);
+  const isExhausted = Boolean(rateLimit.isLimitReached || rateLimit.remainingAttempts === 0);
+  const titleColor = isBlocked
+    ? `${COLORS.bold}${COLORS.red}`
+    : isExhausted
+    ? `${COLORS.bold}${COLORS.yellow}`
+    : `${COLORS.bold}${COLORS.cyan}`;
+
+  const titleLabel = isBlocked
+    ? '[RATE LIMIT - BLOCKED (429)]'
+    : isExhausted
+    ? '[RATE LIMIT - EXHAUSTED]'
+    : '[RATE LIMIT]';
+
+  const statusText = isBlocked
+    ? 'BLOCKED (429 Too Many Requests)'
+    : isExhausted
+    ? 'ALLOWED (0 remaining - next request may block)'
+    : 'ALLOWED';
+
+  const lines = [
+    `${titleColor}${titleLabel}${COLORS.reset}`,
+    `Limiter     : ${rateLimit.name || 'rate-limiter'}`,
+    `Status      : ${statusText}`,
+  ];
+
+  if (rateLimit.maxAttempts !== null && rateLimit.maxAttempts !== undefined) {
+    const bar = buildUsageProgressBar(rateLimit.usedPercent);
+    const attemptSuffix =
+      rateLimit.requestAttempt !== undefined && rateLimit.requestAttempt !== null
+        ? ` | Request #${rateLimit.requestAttempt}`
+        : '';
+    lines.push(
+      `Attempts    : ${bar} ${rateLimit.attemptsUsed ?? '-'} / ${rateLimit.maxAttempts} used (${
+        rateLimit.remainingAttempts ?? 0
+      } remaining)${attemptSuffix}`
+    );
+  } else if (rateLimit.remainingAttempts !== null && rateLimit.remainingAttempts !== undefined) {
+    lines.push(`Remaining   : ${rateLimit.remainingAttempts}`);
+  }
+
+  if (rateLimit.retryAfterSeconds !== null && rateLimit.retryAfterSeconds !== undefined) {
+    lines.push(`Retry After : ${rateLimit.retryAfterSeconds}s`);
+  }
+
+  if (rateLimit.resetAt) {
+    lines.push(`Reset At    : ${rateLimit.resetAt}`);
+  }
+
+  if (isBlocked) {
+    const waitNote =
+      rateLimit.retryAfterSeconds !== null && rateLimit.retryAfterSeconds !== undefined
+        ? `${rateLimit.retryAfterSeconds}s`
+        : 'window reset';
+    lines.push(
+      `Hint        : Quota exhausted for "${rateLimit.name || 'rate-limiter'}". Wait ${waitNote} before retrying.`
+    );
+  }
+
+  return lines.join('\n');
+};
+
+/**
+ * Insert formatted [RATE LIMIT] section into a standard debug log output string.
+ */
+export const appendRateLimitToOutput = (output, rateLimit) => {
+  if (!output || !rateLimit) return output;
+  const block = formatRateLimitSection(rateLimit);
+  if (!block) return output;
+
+  const execMarker = '\nExecution Time:';
+  const idx = output.lastIndexOf(execMarker);
+  if (idx !== -1) {
+    return `${output.slice(0, idx)}\n\n${block}${output.slice(idx)}`;
+  }
+  return `${output}\n${block}`;
 };
 
 export default {
@@ -537,5 +633,7 @@ export default {
   formatPatchRequest,
   formatDeleteRequest,
   formatErrorRequest,
+  formatRateLimitSection,
+  appendRateLimitToOutput,
 };
 

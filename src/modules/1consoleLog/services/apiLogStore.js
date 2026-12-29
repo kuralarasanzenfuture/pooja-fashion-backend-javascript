@@ -6,6 +6,8 @@
  * Provides instant filtering, searching, and real-time statistics calculation.
  */
 
+import { formatByteSize } from '../utils/logFormatter.js';
+
 export const MAX_STORED_LOGS = 500;
 
 export class ApiLogStore {
@@ -66,7 +68,7 @@ export class ApiLogStore {
       result = result.filter((item) => item.success === isSuccessTarget);
     }
 
-    // Status code / class filter (e.g. "200", "400", "2xx", "4xx", "5xx")
+    // Status code / class filter (e.g. "200", "400", "429", "2xx", "4xx", "5xx", "rate_limited")
     if (status && status !== 'ALL') {
       const s = String(status).trim().toLowerCase();
       if (s === '2xx') {
@@ -77,6 +79,8 @@ export class ApiLogStore {
         result = result.filter((item) => item.status >= 400 && item.status < 500);
       } else if (s === '5xx') {
         result = result.filter((item) => item.status >= 500);
+      } else if (s === 'rate_limited' || s === 'rate-limited' || s === 'ratelimited') {
+        result = result.filter((item) => item.status === 429 || Boolean(item.rateLimit?.isBlocked));
       } else {
         const numericStatus = Number(s);
         if (!isNaN(numericStatus)) {
@@ -85,7 +89,7 @@ export class ApiLogStore {
       }
     }
 
-    // Search query filter (matches endpoint, module, category, subcategory, requestId)
+    // Search query filter (matches endpoint, module, category, subcategory, requestId, limiter)
     if (search && String(search).trim() !== '') {
       const query = String(search).trim().toLowerCase();
       result = result.filter((item) => {
@@ -96,7 +100,9 @@ export class ApiLogStore {
           (item.subcategory && item.subcategory.toLowerCase().includes(query)) ||
           (item.requestId && item.requestId.toLowerCase().includes(query)) ||
           (item.controller && item.controller.toLowerCase().includes(query)) ||
-          (item.service && item.service.toLowerCase().includes(query))
+          (item.service && item.service.toLowerCase().includes(query)) ||
+          (item.rateLimit?.name && item.rateLimit.name.toLowerCase().includes(query)) ||
+          (item.error?.errorType && item.error.errorType.toLowerCase().includes(query))
         );
       });
     }
@@ -138,7 +144,9 @@ export class ApiLogStore {
     const total = this.logs.length;
     let successful = 0;
     let failed = 0;
+    let rateLimited = 0;
     let totalDuration = 0;
+    let totalResponseSize = 0;
 
     const methods = {
       GET: 0,
@@ -165,7 +173,12 @@ export class ApiLogStore {
         failed++;
       }
 
+      if (item.status === 429 || item.rateLimit?.isBlocked) {
+        rateLimited++;
+      }
+
       totalDuration += item.duration || 0;
+      totalResponseSize += Number(item.responseSize ?? item.size ?? 0) || 0;
 
       if (methods[item.method] !== undefined) {
         methods[item.method]++;
@@ -182,12 +195,18 @@ export class ApiLogStore {
     }
 
     const avgDuration = total > 0 ? Number((totalDuration / total).toFixed(1)) : 0;
+    const avgResponseSize = total > 0 ? Math.round(totalResponseSize / total) : 0;
 
     return {
       total,
       successful,
       failed,
+      rateLimited,
       avgDuration,
+      totalResponseSize,
+      totalResponseSizeFormatted: formatByteSize(totalResponseSize),
+      avgResponseSize,
+      avgResponseSizeFormatted: formatByteSize(avgResponseSize),
       methods,
       statusCodes,
       modules: Array.from(modulesSet).sort(),

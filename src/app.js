@@ -16,6 +16,7 @@ import { notFoundHandler } from './middlewares/notFound.middleware.js';
 import { errorHandler } from './middlewares/error.middleware.js';
 import { attachAuditContext } from './modules/auditLogs/auditLog.middleware.js';
 import { apiLoggerMiddleware } from './middlewares/apiLogger.middleware.js';
+import { globalLimiter } from './middlewares/rateLimiter/index.js';
 import consoleLogRoutes from './modules/1consoleLog/consoleLog.routes.js';
 
 const app = express();
@@ -53,7 +54,7 @@ if (!env.IS_PRODUCTION && env.NODE_ENV !== 'production') {
   app.use('/__dev/api-logs', consoleLogRoutes);
 }
 
-app.use('/api', routes);
+app.use('/api', globalLimiter, routes);
 
 app.get('/health', (req, res) => {
   res.status(200).json({

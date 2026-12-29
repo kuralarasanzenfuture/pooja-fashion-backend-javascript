@@ -22,6 +22,11 @@ import { validate } from '../../middlewares/validation.middleware.js';
 import { handleUserPhotoUpload } from '../../middlewares/userUpload.middleware.js';
 import { verifyToken, adminOnly, requireRoles } from '../../middlewares/auth.middleware.js';
 import {
+  sensitiveRateLimiter,
+  sensitiveRateLimitInfo,
+  uploadLimiter,
+} from '../../middlewares/rateLimiter/index.js';
+import {
   getUserSessions,
   revokeUserSession,
   revokeAllUserSessions,
@@ -60,13 +65,21 @@ router.get('/me', verifyToken, getMyProfile);
 router.patch(
   '/me',
   verifyToken,
+  uploadLimiter,
   handleUserPhotoUpload,
   validate(updateMyProfileSchema, 'body'),
   updateMyProfile
 );
 
 // PATCH /api/users/me/password - Change current user's password
-router.patch('/me/password', verifyToken, validate(changePasswordSchema, 'body'), changeMyPassword);
+router.patch(
+  '/me/password',
+  verifyToken,
+  sensitiveRateLimiter,
+  sensitiveRateLimitInfo,
+  validate(changePasswordSchema, 'body'),
+  changeMyPassword
+);
 
 // =========================================================================
 // USER COLLECTION & ADMIN ROUTES
@@ -168,6 +181,8 @@ router.put(
 router.patch(
   '/:id/password',
   verifyToken,
+  sensitiveRateLimiter,
+  sensitiveRateLimitInfo,
   validate(userIdParamSchema, 'params'),
   validate(resetUserPasswordSchema, 'body'),
   changePassword
@@ -178,6 +193,7 @@ router.post(
   '/:id/sessions/revoke-all',
   verifyToken,
   securityAdminGuard,
+  sensitiveRateLimiter,
   validate(userIdParamSchema, 'params'),
   revokeAllUserSessions
 );
@@ -187,6 +203,7 @@ router.patch(
   '/:id/force-password-change',
   verifyToken,
   securityAdminGuard,
+  sensitiveRateLimiter,
   validate(userIdParamSchema, 'params'),
   validate(forcePasswordChangeSchema, 'body'),
   toggleForcePasswordChange

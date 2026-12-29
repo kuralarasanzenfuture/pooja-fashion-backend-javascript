@@ -17,6 +17,7 @@ import {
   formatPatchRequest,
   formatDeleteRequest,
   formatErrorRequest,
+  formatRateLimitSection,
   formatTimestamp,
   getMethodColor,
   COLORS,
@@ -396,6 +397,8 @@ describe('Centralized API Debugging & Logging System Tests', () => {
       expect(identifyErrorType(401, { name: 'JsonWebTokenError' })).toBe('AUTHENTICATION_ERROR');
       expect(identifyErrorType(403, { name: 'ForbiddenError' })).toBe('AUTHORIZATION_ERROR');
       expect(identifyErrorType(404, { name: 'NotFoundError' })).toBe('NOT_FOUND_ERROR');
+      expect(identifyErrorType(429, { code: 'AUTH_RATE_LIMIT_EXCEEDED' })).toBe('RATE_LIMIT_ERROR');
+      expect(identifyErrorType(429)).toBe('RATE_LIMIT_ERROR');
       expect(identifyErrorType(400, { code: '23505' })).toBe('DUPLICATE_RECORD_ERROR');
       expect(identifyErrorType(500, { message: 'Database crash' })).toBe('INTERNAL_SERVER_ERROR');
     });
@@ -765,6 +768,191 @@ describe('Centralized API Debugging & Logging System Tests', () => {
         expect(isMethodLoggingEnabled('POST')).toBe(false);
       } finally {
         env.NODE_ENV = prevNodeEnv;
+      }
+    });
+  });
+
+  // ==========================================
+  // 7. RATE LIMIT CONSOLE LOGGING TESTS
+  // ==========================================
+  describe('Rate Limit Console Logging', () => {
+    it('formatRateLimitSection formats allowed and blocked states clearly', () => {
+      const blockedText = formatRateLimitSection({
+        name: 'auth-login',
+        maxAttempts: 10,
+        attemptsUsed: 10,
+        requestAttempt: 11,
+        remainingAttempts: 0,
+        usedPercent: 100,
+        isLimitReached: true,
+        isBlocked: true,
+        retryAfterSeconds: 890,
+        resetAt: '2026-12-29T10:45:00.000Z',
+      });
+
+      expect(blockedText).toContain('[RATE LIMIT - BLOCKED (429)]');
+      expect(blockedText).toContain('Limiter     : auth-login');
+      expect(blockedText).toContain('Status      : BLOCKED (429 Too Many Requests)');
+      expect(blockedText).toContain('10 / 10 used (0 remaining) | Request #11');
+      expect(blockedText).toContain('Retry After : 890s');
+      expect(blockedText).toContain('Reset At    : 2026-12-29T10:45:00.000Z');
+      expect(blockedText).toContain('Hint        : Quota exhausted');
+    });
+
+    it('logTransaction prints RATE_LIMIT_ERROR and [RATE LIMIT - BLOCKED (429)] on 429 response', () => {
+      const prevDebug = process.env.DEBUG_API;
+      const prevLogPost = env.LOG_POST;
+      process.env.DEBUG_API = 'true';
+      env.LOG_POST = true;
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      try {
+        apiLogger.logTransaction({
+          req: {
+            method: 'POST',
+            originalUrl: '/api/auth/login',
+            body: { username: 'admin', password: 'wrong' },
+            params: {},
+            query: {},
+          },
+          res: {
+            statusCode: 429,
+            getHeader: (k) => (k.toLowerCase() === 'retry-after' ? '900' : undefined),
+          },
+          responseBody: {
+            success: false,
+            status: 429,
+            code: 'AUTH_RATE_LIMIT_EXCEEDED',
+            message: 'Too many login attempts. Please wait before trying again.',
+            rateLimit: {
+              name: 'auth-login',
+              maxAttempts: 10,
+              attemptsUsed: 10,
+              requestAttempt: 11,
+              remainingAttempts: 0,
+              isLimitReached: true,
+              resetAt: '2026-12-29T10:45:00.000Z',
+            },
+          },
+          duration: 4,
+          apiContext: { module: 'AUTH', category: 'AUTHENTICATION', subcategory: 'LOGIN' },
+        });
+
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        const logged = errorSpy.mock.calls[0][0];
+        expect(logged).toContain('ERROR TYPE    : RATE_LIMIT_ERROR');
+        expect(logged).toContain('[RATE LIMIT - BLOCKED (429)]');
+        expect(logged).toContain('10 / 10 used (0 remaining) | Request #11');
+      } finally {
+        errorSpy.mockRestore();
+        process.env.DEBUG_API = prevDebug;
+        env.LOG_POST = prevLogPost;
+      }
+    });
+
+    it('logApiError includes attempt tracking details for auth failures without blocking', () => {
+      const prevDebug = process.env.DEBUG_API;
+      const prevLogPost = env.LOG_POST;
+      process.env.DEBUG_API = 'true';
+      env.LOG_POST = true;
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      try {
+        apiLogger.logApiError({
+          req: {
+            method: 'POST',
+            originalUrl: '/api/auth/login',
+            body: { username: 'admin', password: 'wrong' },
+            params: {},
+            query: {},
+          },
+          res: {
+            statusCode: 401,
+            locals: {
+              rateLimitInfo: {
+                name: 'auth-login',
+                maxAttempts: 10,
+                attemptsUsed: 2,
+                remainingAttempts: 8,
+                isLimitReached: false,
+                resetAt: '2026-12-29T10:45:00.000Z',
+              },
+            },
+          },
+          err: Object.assign(new Error('Invalid username or password'), { statusCode: 401 }),
+          status: 401,
+        });
+
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        const logged = errorSpy.mock.calls[0][0];
+        expect(logged).toContain('[RATE LIMIT]');
+        expect(logged).toContain('2 / 10 used (8 remaining)');
+        expect(logged).toContain('Status      : ALLOWED');
+      } finally {
+        errorSpy.mockRestore();
+        process.env.DEBUG_API = prevDebug;
+        env.LOG_POST = prevLogPost;
+      }
+    });
+
+    it('logTransaction appends [RATE LIMIT] on 2xx responses when explicit limiter info is present, and stays silent for low-usage global limiters', () => {
+      const prevDebug = process.env.DEBUG_API;
+      const prevLogPost = env.LOG_POST;
+      const prevLogGet = env.LOG_GET;
+      process.env.DEBUG_API = 'true';
+      env.LOG_POST = true;
+      env.LOG_GET = true;
+      const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+
+      try {
+        apiLogger.logTransaction({
+          req: {
+            method: 'POST',
+            originalUrl: '/api/auth/login',
+            body: { username: 'admin' },
+          },
+          res: {
+            statusCode: 200,
+            locals: {
+              rateLimitInfo: {
+                name: 'auth-login',
+                maxAttempts: 30,
+                attemptsUsed: 1,
+                remainingAttempts: 29,
+                isLimitReached: false,
+                resetAt: '2026-12-29T10:45:00.000Z',
+              },
+            },
+          },
+          responseBody: { success: true },
+          duration: 12,
+        });
+
+        expect(logSpy).toHaveBeenCalledTimes(1);
+        expect(logSpy.mock.calls[0][0]).toContain('[RATE LIMIT]');
+        expect(logSpy.mock.calls[0][0]).toContain('1 / 30 used (29 remaining)');
+
+        logSpy.mockClear();
+
+        // Low-usage global limiter on standard GET should not spam terminal logs
+        apiLogger.logTransaction({
+          req: {
+            method: 'GET',
+            originalUrl: '/api/products',
+            rateLimit: { limit: 1000, used: 2, remaining: 998, resetTime: new Date(Date.now() + 600000) },
+          },
+          res: { statusCode: 200 },
+          responseBody: { success: true },
+          duration: 5,
+        });
+
+        expect(logSpy).toHaveBeenCalledTimes(1);
+        expect(logSpy.mock.calls[0][0]).not.toContain('[RATE LIMIT]');
+      } finally {
+        logSpy.mockRestore();
+        process.env.DEBUG_API = prevDebug;
+        env.LOG_POST = prevLogPost;
+        env.LOG_GET = prevLogGet;
       }
     });
   });

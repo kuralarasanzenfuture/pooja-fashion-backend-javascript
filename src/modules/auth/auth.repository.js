@@ -208,6 +208,24 @@ export const updateLoginFailure = async (userId, maxAttempts = 5, lockDurationMi
 };
 
 /**
+ * Unlock a temporarily locked account once its lockout period has expired
+ */
+export const unlockExpiredLock = async (userId) => {
+  const pool = getPool();
+  const query = `
+    UPDATE users
+    SET 
+      failed_login_attempts = 0,
+      locked_until = NULL,
+      status = 'active'
+    WHERE id = $1 AND status = 'locked'
+    RETURNING id, status, failed_login_attempts, locked_until
+  `;
+  const result = await pool.query(query, [userId]);
+  return result.rows[0] || null;
+};
+
+/**
  * Create a new user session record in user_sessions
  */
 export const createSession = async ({ sessionId, userId, clientInfo = {}, expiresAt }) => {

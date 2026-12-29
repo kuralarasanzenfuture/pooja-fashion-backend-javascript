@@ -15,6 +15,9 @@ import BadRequestError from '../../shared/errors/BadRequestError.js';
 import { getPaginationParams, formatPaginationMeta } from '../../shared/utils/pagination.js';
 import { recordAuditLog } from '../auditLogs/auditLog.service.js';
 
+const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+const ACCOUNT_LOCK_DURATION_MINUTES = 15;
+
 const buildAuthRequestContext = (requestContext, clientInfo = {}, user = null) =>
   requestContext || {
     method: 'POST',
@@ -74,27 +77,48 @@ export const login = async ({ identifier, password, company_id = null }, clientI
     throw new UnauthorizedError('Invalid username or password');
   }
 
-  // 1. Check account lockout status
-  if (user.locked_until && new Date(user.locked_until) > new Date()) {
-    const remainingMins = Math.ceil((new Date(user.locked_until) - new Date()) / 60000);
-    await authRepository.recordLoginHistory({
-      userId: user.id,
-      username: user.username,
-      email: user.email,
-      status: 'locked',
-      reason: `Account locked. Remaining: ${remainingMins}m`,
-      clientInfo,
-    });
-    await recordFailedLoginAudit({
-      user,
-      description: `Blocked login for locked account "${user.username}" (${remainingMins}m remaining)`,
-      errorMessage: 'Account locked',
-      clientInfo,
-      requestContext,
-    });
-    throw new ForbiddenError(
-      `Account is temporarily locked due to multiple failed login attempts. Please try again in ${remainingMins} minute(s).`
-    );
+  // 1. Check temporary account lockout status (and auto-unlock when timed lock expires)
+  if (user.locked_until) {
+    const lockExpiryMs = new Date(user.locked_until).getTime();
+    if (Number.isFinite(lockExpiryMs) && lockExpiryMs > Date.now()) {
+      const remainingSeconds = Math.max(1, Math.ceil((lockExpiryMs - Date.now()) / 1000));
+      const remainingMins = Math.ceil(remainingSeconds / 60);
+      await authRepository.recordLoginHistory({
+        userId: user.id,
+        username: user.username,
+        email: user.email,
+        status: 'locked',
+        reason: `Account locked. Remaining: ${remainingMins}m`,
+        clientInfo,
+      });
+      await recordFailedLoginAudit({
+        user,
+        description: `Blocked login for locked account "${user.username}" (${remainingMins}m remaining)`,
+        errorMessage: 'Account locked',
+        clientInfo,
+        requestContext,
+      });
+      const lockError = new ForbiddenError(
+        `Account is temporarily locked due to multiple failed login attempts. Please try again in ${remainingMins} minute(s).`
+      );
+      lockError.loginAttempts = {
+        scope: 'account',
+        maxAttempts: MAX_FAILED_LOGIN_ATTEMPTS,
+        failedAttempts: Math.max(Number(user.failed_login_attempts || 0), MAX_FAILED_LOGIN_ATTEMPTS),
+        remainingAttempts: 0,
+        isLocked: true,
+        lockedUntil: new Date(lockExpiryMs).toISOString(),
+        retryAfterSeconds: remainingSeconds,
+      };
+      throw lockError;
+    }
+
+    if (user.status === 'locked') {
+      await authRepository.unlockExpiredLock(user.id);
+      user.status = 'active';
+      user.failed_login_attempts = 0;
+      user.locked_until = null;
+    }
   }
 
   
@@ -145,8 +169,25 @@ export const login = async ({ identifier, password, company_id = null }, clientI
   // 3. Verify password hash
   const isMatch = await bcrypt.compare(password, user.password_hash);
   if (!isMatch) {
-    const lockStats = await authRepository.updateLoginFailure(user.id);
-    const isNowLocked = lockStats.status === 'locked';
+    const lockStats = await authRepository.updateLoginFailure(
+      user.id,
+      MAX_FAILED_LOGIN_ATTEMPTS,
+      ACCOUNT_LOCK_DURATION_MINUTES
+    );
+    const failedAttempts = Math.max(1, Number(lockStats?.failed_login_attempts || 1));
+    const remainingAttempts = Math.max(0, MAX_FAILED_LOGIN_ATTEMPTS - failedAttempts);
+    const isNowLocked =
+      lockStats?.status === 'locked' || failedAttempts >= MAX_FAILED_LOGIN_ATTEMPTS;
+    const lockedUntilDate = lockStats?.locked_until ? new Date(lockStats.locked_until) : null;
+    const lockedUntil =
+      lockedUntilDate && !Number.isNaN(lockedUntilDate.getTime())
+        ? lockedUntilDate.toISOString()
+        : null;
+    const retryAfterSeconds = isNowLocked
+      ? lockedUntilDate && !Number.isNaN(lockedUntilDate.getTime())
+        ? Math.max(1, Math.ceil((lockedUntilDate.getTime() - Date.now()) / 1000))
+        : ACCOUNT_LOCK_DURATION_MINUTES * 60
+      : null;
 
     await authRepository.recordLoginHistory({
       userId: user.id,
@@ -168,13 +209,27 @@ export const login = async ({ identifier, password, company_id = null }, clientI
       requestContext,
     });
 
+    const loginAttempts = {
+      scope: 'account',
+      maxAttempts: MAX_FAILED_LOGIN_ATTEMPTS,
+      failedAttempts,
+      remainingAttempts,
+      isLocked: isNowLocked,
+      lockedUntil,
+      retryAfterSeconds,
+    };
+
     if (isNowLocked) {
-      throw new ForbiddenError(
-        'Account has been temporarily locked for 15 minutes due to consecutive failed login attempts.'
+      const lockError = new ForbiddenError(
+        `Account has been temporarily locked for ${ACCOUNT_LOCK_DURATION_MINUTES} minutes due to consecutive failed login attempts.`
       );
+      lockError.loginAttempts = loginAttempts;
+      throw lockError;
     }
 
-    throw new UnauthorizedError('Invalid username or password');
+    const authError = new UnauthorizedError('Invalid username or password');
+    authError.loginAttempts = loginAttempts;
+    throw authError;
   }
 
   // 4. Authentication Succeeded -> Initialize Session & Tokens

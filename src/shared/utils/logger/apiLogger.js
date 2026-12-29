@@ -18,8 +18,20 @@ import {
   formatDeleteRequest,
   formatErrorRequest,
   formatTimestamp,
+  appendRateLimitToOutput,
 } from './logFormatter.js';
 import { sanitizePayload } from './sensitiveDataFilter.js';
+import { extractRateLimitMetadata } from '../../../middlewares/rateLimiter/rateLimitInfo.middleware.js';
+
+const shouldLogRateLimitInTerminal = ({ rateLimit, status, res, responseBody }) => {
+  if (!rateLimit) return false;
+  if (status === 429 || rateLimit.isBlocked || rateLimit.isLimitReached) return true;
+  if (res?.locals?.rateLimitInfo || res?.locals?._rateLimitDebug || responseBody?.rateLimit) {
+    return true;
+  }
+  if (Number.isFinite(rateLimit.usedPercent) && rateLimit.usedPercent >= 80) return true;
+  return false;
+};
 
 export const isDevLoggingEnabled = () => {
   if (env.IS_PRODUCTION || env.NODE_ENV === 'production') return false;
@@ -45,6 +57,13 @@ export const isMethodLoggingEnabled = (method) => {
  * Identify error type from status and error properties
  */
 export const identifyErrorType = (status, err) => {
+  if (
+    status === 429 ||
+    err?.code === 'RATE_LIMIT_EXCEEDED' ||
+    err?.code === 'AUTH_RATE_LIMIT_EXCEEDED'
+  ) {
+    return 'RATE_LIMIT_ERROR';
+  }
   if (err?.name === 'ZodError' || err?.issues || status === 400) {
     if (err?.code === '23505' || err?.constraint) return 'DUPLICATE_RECORD_ERROR';
     if (err?.name === 'MulterError') return 'FILE_UPLOAD_ERROR';
@@ -123,6 +142,15 @@ export const logTransaction = ({
         activeError.message ||
         responseBody?.message ||
         (status === 404 ? 'Resource not found' : 'Request failed');
+      const rateLimit = extractRateLimitMetadata({ req, res, responseBody, status });
+      const terminalRateLimit = shouldLogRateLimitInTerminal({
+        rateLimit,
+        status,
+        res,
+        responseBody,
+      })
+        ? rateLimit
+        : null;
 
       const formattedError = formatErrorRequest({
         module: apiContext.module,
@@ -140,6 +168,7 @@ export const logTransaction = ({
         body: sanitizePayload(req.body),
         controller: apiContext.controller,
         service: apiContext.service,
+        rateLimit: terminalRateLimit,
         duration,
       });
 
@@ -285,6 +314,11 @@ export const logTransaction = ({
         break;
     }
 
+    const rateLimit = extractRateLimitMetadata({ req, res, responseBody, status });
+    if (shouldLogRateLimitInTerminal({ rateLimit, status, res, responseBody })) {
+      output = appendRateLimitToOutput(output, rateLimit);
+    }
+
     console.log(output);
   } catch (err) {
     // Logging failures must never crash API execution
@@ -316,13 +350,23 @@ export const logApiError = ({ req, res, err, status = 500, message = null, error
 
     const duration = req.executionTimeMs || 0;
     const apiContext = req.apiContext || {};
+    const rateLimit = extractRateLimitMetadata({
+      req,
+      res,
+      responseBody: res?.locals?.rateLimitInfo ? { rateLimit: res.locals.rateLimitInfo } : null,
+      status: finalStatus,
+    });
 
     // Record error in development dashboard
     try {
       consoleLogService.recordLog({
         req,
-        res: { statusCode: finalStatus },
-        responseBody: { success: false, message: resolvedMsg },
+        res: res || { statusCode: finalStatus },
+        responseBody: {
+          success: false,
+          message: resolvedMsg,
+          ...(rateLimit ? { rateLimit } : {}),
+        },
         duration,
         apiContext,
         error: {
@@ -342,6 +386,14 @@ export const logApiError = ({ req, res, err, status = 500, message = null, error
       return;
     }
 
+    const terminalRateLimit = shouldLogRateLimitInTerminal({
+      rateLimit,
+      status: finalStatus,
+      res,
+    })
+      ? rateLimit
+      : null;
+
     const formatted = formatErrorRequest({
       module: apiContext.module || 'API',
       category: apiContext.category,
@@ -358,6 +410,7 @@ export const logApiError = ({ req, res, err, status = 500, message = null, error
       body: sanitizePayload(req.body),
       controller: apiContext.controller,
       service: apiContext.service,
+      rateLimit: terminalRateLimit,
       duration,
     });
 

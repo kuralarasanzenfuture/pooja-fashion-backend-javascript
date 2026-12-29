@@ -75,6 +75,14 @@
         <span class="stat-label">Avg Duration</span>
         <span class="stat-value" id="statAvgDuration">0ms</span>
       </div>
+      <div class="stat-card stat-size">
+        <span class="stat-label">Avg Size</span>
+        <span class="stat-value" id="statAvgSize">0 B</span>
+      </div>
+      <div class="stat-card stat-rate-limit">
+        <span class="stat-label">Rate Limited (429)</span>
+        <span class="stat-value" id="statRateLimited">0</span>
+      </div>
     </section>
 
     <!-- Controls, Filter & Search Bar -->
@@ -96,6 +104,8 @@
           <option value="2xx">2xx Success</option>
           <option value="3xx">3xx Redirect</option>
           <option value="4xx">4xx Client Error</option>
+          <option value="429">429 Rate Limited</option>
+          <option value="rate-tracked">Rate Limit Tracked</option>
           <option value="5xx">5xx Server Error</option>
           <option value="success">Success Only</option>
           <option value="failed">Errors Only</option>
@@ -133,7 +143,9 @@
               <th>Subcategory</th>
               <th>Endpoint</th>
               <th>Status</th>
+              <th>Rate Limit</th>
               <th>Duration</th>
+              <th>Size</th>
               <th>Action</th>
             </tr>
           </thead>
@@ -198,12 +210,56 @@
               <span class="info-val" id="infoDuration">-</span>
             </div>
             <div class="info-item">
+              <span class="info-label">Response Size</span>
+              <span class="info-val" id="infoResponseSize">-</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Request Size</span>
+              <span class="info-val" id="infoRequestSize">-</span>
+            </div>
+            <div class="info-item">
               <span class="info-label">Controller</span>
               <span class="info-val" id="infoController">-</span>
             </div>
             <div class="info-item">
               <span class="info-label">Service</span>
               <span class="info-val" id="infoService">-</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section D1: Rate Limit & Attempt Tracking -->
+        <section class="rl-banner" id="rateLimitSection" style="display: none;">
+          <div class="rl-banner-header">
+            <div class="rl-banner-title">
+              <span id="rlIcon">🛡️</span>
+              <span>Rate Limit &amp; Attempt Tracking</span>
+              <span class="rl-limiter-pill" id="rlNameBadge">rate-limiter</span>
+            </div>
+            <span class="badge-rl rl-ok" id="rlStateBadge">ALLOWED</span>
+          </div>
+          <div class="rl-summary-text" id="rlSummaryText">-</div>
+          <div class="rl-progress-wrap" id="rlProgressWrap">
+            <div class="rl-progress-track">
+              <div class="rl-progress-fill" id="rlProgressFill" style="width: 0%;"></div>
+            </div>
+          </div>
+          <div class="info-grid rl-info-grid">
+            <div class="info-item">
+              <span class="info-label">Limiter Policy</span>
+              <span class="info-val" id="rlPolicy">-</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Attempts Used / Max</span>
+              <span class="info-val" id="rlAttempts">-</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Remaining Attempts</span>
+              <span class="info-val" id="rlRemaining">-</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Reset / Retry After</span>
+              <span class="info-val" id="rlResetAt">-</span>
             </div>
           </div>
         </section>
@@ -221,7 +277,7 @@
         <!-- Section B: Frontend Request / Backend Observed Data -->
         <section class="detail-section">
           <div class="section-header">
-            <span class="section-title">Request Data (Backend-Observed)</span>
+            <span class="section-title">Request Data (Backend-Observed) <span class="section-badge" id="reqSizeBadge">0 B</span></span>
             <button class="btn-copy" id="btnCopyReqBody" title="Copy Request Body">Copy Body JSON</button>
           </div>
 
@@ -253,7 +309,7 @@
         <!-- Section C: Backend Response -->
         <section class="detail-section">
           <div class="section-header">
-            <span class="section-title">Backend Response</span>
+            <span class="section-title">Backend Response <span class="section-badge" id="resSizeBadge">0 B</span></span>
             <button class="btn-copy" id="btnCopyResBody" title="Copy Response Body">Copy Response JSON</button>
           </div>
           <div>

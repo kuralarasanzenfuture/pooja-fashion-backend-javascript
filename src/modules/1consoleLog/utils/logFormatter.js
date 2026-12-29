@@ -7,6 +7,7 @@
  */
 import crypto from 'crypto';
 import { sanitizePayload, sanitizeHeaders } from './sanitizeLogData.js';
+import { extractRateLimitMetadata } from '../../../middlewares/rateLimiter/rateLimitInfo.middleware.js';
 
 /**
  * Format timestamp as YYYY-MM-DD HH:mm:ss
@@ -51,6 +52,45 @@ export const getStatusText = (status) => {
   return STATUS_TEXT_MAP[status] || (status >= 400 ? 'Error' : 'Success');
 };
 
+export const formatByteSize = (bytes = 0) => {
+  const num = Number(bytes);
+  if (!Number.isFinite(num) || num <= 0) return '0 B';
+  if (num < 1024) return `${Math.round(num)} B`;
+  if (num < 1024 * 1024) return `${(num / 1024).toFixed(1)} KB`;
+  if (num < 1024 * 1024 * 1024) return `${(num / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(num / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+};
+
+/**
+ * Safely measure UTF-8 payload byte size for Buffer, string, JSON objects, or Content-Length header
+ * @param {*} data
+ * @param {string|number|null} contentLengthHeader
+ * @returns {number}
+ */
+export const calculatePayloadSize = (data, contentLengthHeader = null) => {
+  if (data !== null && data !== undefined) {
+    if (Buffer.isBuffer(data)) return data.length;
+    if (typeof data === 'string') return Buffer.byteLength(data, 'utf8');
+    if (typeof data === 'object') {
+      const keys = Object.keys(data);
+      if (keys.length === 0 && !Array.isArray(data)) {
+        const headerBytes = Number(contentLengthHeader);
+        return Number.isFinite(headerBytes) && headerBytes > 0 ? Math.round(headerBytes) : 0;
+      }
+    }
+    try {
+      const serialized = JSON.stringify(data);
+      return serialized ? Buffer.byteLength(serialized, 'utf8') : 0;
+    } catch {
+      const headerBytes = Number(contentLengthHeader);
+      return Number.isFinite(headerBytes) && headerBytes > 0 ? Math.round(headerBytes) : 0;
+    }
+  }
+
+  const headerBytes = Number(contentLengthHeader);
+  return Number.isFinite(headerBytes) && headerBytes > 0 ? Math.round(headerBytes) : 0;
+};
+
 /**
  * Build a normalized log entry object
  *
@@ -58,6 +98,8 @@ export const getStatusText = (status) => {
  * @param {object} options.req - Express request object
  * @param {object} options.res - Express response object
  * @param {*} options.responseBody - Parsed response payload
+ * @param {number|null} [options.responseSize] - Raw response byte length
+ * @param {number|null} [options.requestSize] - Raw request byte length
  * @param {number} options.duration - Execution time in ms
  * @param {object} [options.apiContext] - Explicit or auto-detected API metadata
  * @param {Error|null} [options.error] - Caught error object if applicable
@@ -67,6 +109,8 @@ export const formatLogEntry = ({
   req,
   res,
   responseBody = null,
+  responseSize = null,
+  requestSize = null,
   duration = 0,
   apiContext = {},
   error = null,
@@ -89,17 +133,47 @@ export const formatLogEntry = ({
     apiContext?.subcategory || req?.apiContext?.subcategory || `${method} ${endpoint}`
   ).toUpperCase();
 
+  const rateLimit = extractRateLimitMetadata({ req, res, responseBody, status });
+
   // Error details if applicable
   let errorDetails = null;
   if (!isSuccess || activeError) {
     errorDetails = {
-      errorType: activeError?.name || (status === 400 ? 'VALIDATION_ERROR' : status === 404 ? 'NOT_FOUND_ERROR' : 'API_ERROR'),
-      errorMessage: activeError?.message || responseBody?.message || (status === 404 ? 'Resource not found' : 'Request failed'),
+      errorType:
+        activeError?.name ||
+        (status === 429
+          ? 'RATE_LIMIT_ERROR'
+          : status === 400
+          ? 'VALIDATION_ERROR'
+          : status === 404
+          ? 'NOT_FOUND_ERROR'
+          : 'API_ERROR'),
+      errorMessage:
+        activeError?.message ||
+        responseBody?.message ||
+        (status === 429
+          ? 'Too many requests. Rate limit exceeded.'
+          : status === 404
+          ? 'Resource not found'
+          : 'Request failed'),
       status,
       location: apiContext?.controller || req?.apiContext?.controller || null,
       service: apiContext?.service || req?.apiContext?.service || null,
     };
   }
+
+  const rawResHeader = typeof res?.getHeader === 'function' ? res.getHeader('content-length') : null;
+  const computedRequestSize =
+    requestSize !== null && requestSize !== undefined && Number.isFinite(Number(requestSize))
+      ? Math.max(0, Math.round(Number(requestSize)))
+      : calculatePayloadSize(req?.body, req?.headers?.['content-length']);
+
+  const computedResponseSize =
+    status === 204 || status === 304
+      ? 0
+      : responseSize !== null && responseSize !== undefined && Number.isFinite(Number(responseSize))
+        ? Math.max(0, Math.round(Number(responseSize)))
+        : calculatePayloadSize(responseBody, rawResHeader);
 
   return {
     id: `log-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
@@ -118,18 +192,27 @@ export const formatLogEntry = ({
     query: sanitizePayload(req?.query || {}),
     headers: sanitizeHeaders(req?.headers || {}),
     requestBody: sanitizePayload(req?.body || null),
+    requestSize: computedRequestSize,
+    requestSizeFormatted: formatByteSize(computedRequestSize),
     status,
     statusText: getStatusText(status),
     responseBody: sanitizePayload(responseBody),
+    responseSize: computedResponseSize,
+    responseSizeFormatted: formatByteSize(computedResponseSize),
+    size: computedResponseSize,
+    sizeFormatted: formatByteSize(computedResponseSize),
     duration: Math.max(0, Number(duration) || 0),
     success: isSuccess,
     error: errorDetails,
+    rateLimit,
     ip: req?.ip || req?.socket?.remoteAddress || '127.0.0.1',
   };
 };
 
 export default {
   formatTime,
+  formatByteSize,
+  calculatePayloadSize,
   getStatusText,
   formatLogEntry,
 };

@@ -88,10 +88,20 @@ export const errorHandler = (err, req, res, next) => {
   // Flag to avoid duplicate logging on response finish
   res._apiDebugLogged = true;
 
+  const retryAfterSeconds =
+    err.loginAttempts?.retryAfterSeconds ??
+    (status === 429 ? res.locals?.rateLimitInfo?.retryAfterSeconds : null) ??
+    null;
+
   res.status(status).json({
     success: false,
     message,
     ...(errors ? { errors } : {}),
+    ...(res.locals?.rateLimitInfo ? { rateLimit: res.locals.rateLimitInfo } : {}),
+    ...(err.loginAttempts ? { loginAttempts: err.loginAttempts } : {}),
+    ...(retryAfterSeconds !== null && retryAfterSeconds > 0
+      ? { retryAfter: retryAfterSeconds, retryAfterSeconds }
+      : {}),
     ...(req.requestId || req.id ? { requestId: req.requestId || req.id } : {}),
   });
 };

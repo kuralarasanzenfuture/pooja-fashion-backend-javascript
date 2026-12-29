@@ -240,6 +240,7 @@ body {
 .stat-card.stat-patch .stat-value { color: var(--method-patch); }
 .stat-card.stat-delete .stat-value { color: var(--method-delete); }
 .stat-card.stat-avg .stat-value { color: #a78bfa; }
+.stat-card.stat-size .stat-value { color: #38bdf8; }
 
 /* Filter & Search Bar */
 .controls-bar {
@@ -448,6 +449,17 @@ body {
 .col-duration.medium { color: #fbbf24; }
 .col-duration.slow { color: #f87171; }
 
+.col-size {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.col-size.size-sm { color: #38bdf8; }
+.col-size.size-md { color: #fbbf24; }
+.col-size.size-lg { color: #f87171; }
+
 /* Method Badges */
 .badge-method {
   display: inline-block;
@@ -481,7 +493,46 @@ body {
 .badge-status.s-2xx { background: rgba(16, 185, 129, 0.15); color: var(--status-2xx); border: 1px solid rgba(16, 185, 129, 0.3); }
 .badge-status.s-3xx { background: rgba(139, 92, 246, 0.15); color: var(--status-3xx); border: 1px solid rgba(139, 92, 246, 0.3); }
 .badge-status.s-4xx { background: rgba(245, 158, 11, 0.15); color: var(--status-4xx); border: 1px solid rgba(245, 158, 11, 0.3); }
+.badge-status.s-429 { background: rgba(244, 63, 94, 0.2); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.45); }
 .badge-status.s-5xx { background: rgba(239, 68, 68, 0.15); color: var(--status-5xx); border: 1px solid rgba(239, 68, 68, 0.3); }
+
+.stat-card.stat-rate-limit .stat-value { color: #fb7185; }
+
+/* Rate Limit Cell Badges */
+.col-rate-limit { white-space: nowrap; }
+
+.badge-rl {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+
+.badge-rl.rl-none {
+  color: var(--text-muted);
+  background: transparent;
+  padding: 0;
+}
+
+.badge-rl.rl-ok {
+  background: rgba(6, 182, 212, 0.12);
+  color: #22d3ee;
+  border: 1px solid rgba(6, 182, 212, 0.3);
+}
+
+.badge-rl.rl-warn {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.badge-rl.rl-blocked {
+  background: rgba(244, 63, 94, 0.18);
+  color: #fda4af;
+  border: 1px solid rgba(244, 63, 94, 0.45);
+}
 
 /* Empty State */
 .empty-state {
@@ -730,6 +781,88 @@ body {
   color: #fca5a5;
   font-family: var(--font-mono);
   font-size: 13px;
+}
+
+/* Rate Limit Inspection Panel */
+.rl-banner {
+  background: rgba(6, 182, 212, 0.08);
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+}
+
+.rl-banner.rl-warn {
+  background: rgba(245, 158, 11, 0.09);
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+.rl-banner.rl-blocked {
+  background: rgba(244, 63, 94, 0.11);
+  border-color: rgba(244, 63, 94, 0.45);
+}
+
+.rl-banner-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.rl-banner-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.rl-limiter-pill {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #e2e8f0;
+}
+
+.rl-summary-text {
+  font-size: 13px;
+  color: #e2e8f0;
+  margin-bottom: 10px;
+}
+
+.rl-progress-wrap {
+  margin-bottom: 12px;
+}
+
+.rl-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.rl-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #22d3ee;
+  transition: width 0.2s ease;
+}
+
+.rl-banner.rl-warn .rl-progress-fill {
+  background: #fbbf24;
+}
+
+.rl-banner.rl-blocked .rl-progress-fill {
+  background: #fb7185;
+}
+
+.rl-info-grid {
+  padding-top: 4px;
 }
 
 /* Responsive adjustments */

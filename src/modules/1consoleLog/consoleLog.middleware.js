@@ -9,6 +9,7 @@
 import crypto from 'crypto';
 import env from '../../config/env.js';
 import { consoleLogService } from './consoleLog.service.js';
+import { calculatePayloadSize } from './utils/logFormatter.js';
 import { detectApiContext } from '../../shared/utils/logger/apiDetector.js';
 
 /**
@@ -61,6 +62,7 @@ export const consoleLogMiddleware = (req, res, next) => {
 
   const startTime = Date.now();
   let responseBody = null;
+  let responseSize = null;
   let isFinished = false;
 
   // Intercept response payload safely without altering output
@@ -68,6 +70,9 @@ export const consoleLogMiddleware = (req, res, next) => {
   const originalJson = typeof res.json === 'function' ? res.json : null;
 
   res.send = function (data) {
+    if (responseSize === null && data !== undefined && data !== null) {
+      responseSize = calculatePayloadSize(data);
+    }
     if (responseBody === null) {
       if (typeof data === 'string') {
         try {
@@ -86,6 +91,9 @@ export const consoleLogMiddleware = (req, res, next) => {
   };
 
   res.json = function (data) {
+    if (responseSize === null && data !== undefined && data !== null) {
+      responseSize = calculatePayloadSize(data);
+    }
     if (responseBody === null) {
       responseBody = data;
     }
@@ -108,12 +116,15 @@ export const consoleLogMiddleware = (req, res, next) => {
 
     // Detect or merge API metadata
     const apiContext = detectApiContext(req);
+    const requestSize = calculatePayloadSize(req?.body, req?.headers?.['content-length']);
 
     // Record in Dashboard Store & Stream
     consoleLogService.recordLog({
       req,
       res,
       responseBody,
+      responseSize,
+      requestSize,
       duration,
       apiContext,
     });

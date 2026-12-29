@@ -8,6 +8,7 @@ import env from '../config/env.js';
 import { apiLogger } from '../shared/utils/logger/apiLogger.js';
 import { detectApiContext } from '../shared/utils/logger/apiDetector.js';
 import { consoleLogService } from '../modules/1consoleLog/consoleLog.service.js';
+import { calculatePayloadSize } from '../modules/1consoleLog/utils/logFormatter.js';
 
 /**
  * Route metadata middleware helper
@@ -67,6 +68,7 @@ export const apiLoggerMiddleware = (req, res, next) => {
 
   const startTime = Date.now();
   let responseBody = null;
+  let responseSize = null;
   let isFinished = false;
 
   // Intercept response payload safely without altering output
@@ -74,6 +76,9 @@ export const apiLoggerMiddleware = (req, res, next) => {
   const originalJson = typeof res.json === 'function' ? res.json : null;
 
   res.send = function (data) {
+    if (responseSize === null && data !== undefined && data !== null) {
+      responseSize = calculatePayloadSize(data);
+    }
     if (responseBody === null) {
       if (typeof data === 'string') {
         try {
@@ -92,6 +97,9 @@ export const apiLoggerMiddleware = (req, res, next) => {
   };
 
   res.json = function (data) {
+    if (responseSize === null && data !== undefined && data !== null) {
+      responseSize = calculatePayloadSize(data);
+    }
     if (responseBody === null) {
       responseBody = data;
     }
@@ -114,12 +122,15 @@ export const apiLoggerMiddleware = (req, res, next) => {
 
     // Detect or merge API metadata
     const apiContext = detectApiContext(req);
+    const requestSize = calculatePayloadSize(req?.body, req?.headers?.['content-length']);
 
     // 1. Record in Live Dashboard In-Memory Store & Broadcast to SSE clients
     consoleLogService.recordLog({
       req,
       res,
       responseBody,
+      responseSize,
+      requestSize,
       duration,
       apiContext,
     });
