@@ -702,6 +702,160 @@ const MODULE_DEFINITIONS = [
     controllerBase: 'permissionController',
   },
   {
+    prefix: '/api/reports/sales',
+    module: 'REPORTS',
+    category: 'SALES REPORTS',
+    service: 'salesReportService',
+    controllerBase: 'salesReportController',
+  },
+  {
+    prefix: '/api/reports/purchases',
+    module: 'REPORTS',
+    category: 'PURCHASE REPORTS',
+    service: 'purchaseReportService',
+    controllerBase: 'purchaseReportController',
+  },
+  {
+    prefix: '/api/reports/inventory',
+    module: 'REPORTS',
+    category: 'INVENTORY REPORTS',
+    service: 'inventoryReportService',
+    controllerBase: 'inventoryReportController',
+  },
+  {
+    prefix: '/api/reports/customers',
+    module: 'REPORTS',
+    category: 'CUSTOMER REPORTS',
+    service: 'customerReportService',
+    controllerBase: 'customerReportController',
+  },
+  {
+    prefix: '/api/reports/suppliers',
+    module: 'REPORTS',
+    category: 'SUPPLIER REPORTS',
+    service: 'supplierReportService',
+    controllerBase: 'supplierReportController',
+  },
+  {
+    prefix: '/api/reports/finance',
+    module: 'REPORTS',
+    category: 'FINANCE REPORTS',
+    service: 'financeReportService',
+    controllerBase: 'financeReportController',
+  },
+  {
+    prefix: '/api/reports/tax',
+    module: 'REPORTS',
+    category: 'TAX REPORTS',
+    service: 'taxReportService',
+    controllerBase: 'taxReportController',
+  },
+  {
+    prefix: '/api/reports',
+    module: 'REPORTS',
+    category: 'REPORTS HUB',
+    service: 'reportsService',
+    controllerBase: 'reportsController',
+  },
+  {
+    prefix: '/api/analysis/sales',
+    module: 'ANALYSIS',
+    category: 'SALES ANALYTICS',
+    service: 'salesAnalyticsService',
+    controllerBase: 'salesAnalyticsController',
+  },
+  {
+    prefix: '/api/analytics/sales',
+    module: 'ANALYSIS',
+    category: 'SALES ANALYTICS',
+    service: 'salesAnalyticsService',
+    controllerBase: 'salesAnalyticsController',
+  },
+  {
+    prefix: '/api/analysis/products',
+    module: 'ANALYSIS',
+    category: 'PRODUCT ANALYTICS',
+    service: 'productAnalyticsService',
+    controllerBase: 'productAnalyticsController',
+  },
+  {
+    prefix: '/api/analytics/products',
+    module: 'ANALYSIS',
+    category: 'PRODUCT ANALYTICS',
+    service: 'productAnalyticsService',
+    controllerBase: 'productAnalyticsController',
+  },
+  {
+    prefix: '/api/analysis/inventory',
+    module: 'ANALYSIS',
+    category: 'INVENTORY ANALYTICS',
+    service: 'inventoryAnalyticsService',
+    controllerBase: 'inventoryAnalyticsController',
+  },
+  {
+    prefix: '/api/analytics/inventory',
+    module: 'ANALYSIS',
+    category: 'INVENTORY ANALYTICS',
+    service: 'inventoryAnalyticsService',
+    controllerBase: 'inventoryAnalyticsController',
+  },
+  {
+    prefix: '/api/analysis/customers',
+    module: 'ANALYSIS',
+    category: 'CUSTOMER ANALYTICS',
+    service: 'customerAnalyticsService',
+    controllerBase: 'customerAnalyticsController',
+  },
+  {
+    prefix: '/api/analytics/customers',
+    module: 'ANALYSIS',
+    category: 'CUSTOMER ANALYTICS',
+    service: 'customerAnalyticsService',
+    controllerBase: 'customerAnalyticsController',
+  },
+  {
+    prefix: '/api/analysis/suppliers',
+    module: 'ANALYSIS',
+    category: 'SUPPLIER ANALYTICS',
+    service: 'supplierAnalyticsService',
+    controllerBase: 'supplierAnalyticsController',
+  },
+  {
+    prefix: '/api/analytics/suppliers',
+    module: 'ANALYSIS',
+    category: 'SUPPLIER ANALYTICS',
+    service: 'supplierAnalyticsService',
+    controllerBase: 'supplierAnalyticsController',
+  },
+  {
+    prefix: '/api/analysis/profit',
+    module: 'ANALYSIS',
+    category: 'PROFIT ANALYTICS',
+    service: 'profitAnalyticsService',
+    controllerBase: 'profitAnalyticsController',
+  },
+  {
+    prefix: '/api/analytics/profit',
+    module: 'ANALYSIS',
+    category: 'PROFIT ANALYTICS',
+    service: 'profitAnalyticsService',
+    controllerBase: 'profitAnalyticsController',
+  },
+  {
+    prefix: '/api/analysis',
+    module: 'ANALYSIS',
+    category: 'ANALYTICS HUB',
+    service: 'analysisService',
+    controllerBase: 'analysisController',
+  },
+  {
+    prefix: '/api/analytics',
+    module: 'ANALYSIS',
+    category: 'ANALYTICS HUB',
+    service: 'analysisService',
+    controllerBase: 'analysisController',
+  },
+  {
     prefix: '/api/audit-logs',
     module: 'AUDIT_LOG',
     category: 'AUDIT MANAGEMENT',
@@ -742,8 +896,12 @@ export const detectApiContext = (req) => {
   const url = req.originalUrl || req.url || '/';
   const path = cleanPath(url);
 
-  // 1. Identify matched module definition
+  // 1. Identify matched module definition (supports both /api/* and /api/v1/* prefixes)
   let matchedDef = MODULE_DEFINITIONS.find((def) => path.startsWith(def.prefix));
+  if (!matchedDef && path.startsWith('/api/v1/')) {
+    const normalizedV1Path = path.replace(/^\/api\/v1(\/|$)/, '/api$1');
+    matchedDef = MODULE_DEFINITIONS.find((def) => normalizedV1Path.startsWith(def.prefix));
+  }
 
   if (!matchedDef) {
     // Dynamic fallback for any unmatched module

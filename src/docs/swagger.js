@@ -333,6 +333,66 @@ export const swaggerSpec = {
       name: 'Permissions - User Overrides & Effective Access',
       description: 'Company-scoped user permission overrides (user override > role default) and /me effective access endpoints',
     },
+    {
+      name: 'Reports - Hub',
+      description: 'Discovery catalog of all 33 ERP reports across 7 categories',
+    },
+    {
+      name: 'Reports - Sales',
+      description: 'Daily, Monthly, Product, Category, Brand, Employee, and Payment Method sales reports',
+    },
+    {
+      name: 'Reports - Purchases',
+      description: 'Purchase Summary, Supplier-wise, Product-wise, and Purchase Returns reports',
+    },
+    {
+      name: 'Reports - Inventory',
+      description: 'Current Stock, Movement, Valuation, Low Stock, Dead Stock, Fast Moving, and Slow Moving reports',
+    },
+    {
+      name: 'Reports - Customers',
+      description: 'Customer Sales, Customer Due, and Customer Ledger Statement reports',
+    },
+    {
+      name: 'Reports - Suppliers',
+      description: 'Supplier Purchases, Supplier Due, and Supplier Ledger Statement reports',
+    },
+    {
+      name: 'Reports - Finance',
+      description: 'Income, Expense, Cash Register, Bank Settlement, and Profit & Loss reports',
+    },
+    {
+      name: 'Reports - Tax',
+      description: 'Tax Liability Summary, GST Sales, GST Purchases (ITC), and Slab Tax Collection reports',
+    },
+    {
+      name: 'Analysis - Hub',
+      description: 'Analytics catalog & multi-domain executive snapshot',
+    },
+    {
+      name: 'Analysis - Sales',
+      description: 'Sales Analytics KPIs, trends, peak hours, channels, and branch comparison',
+    },
+    {
+      name: 'Analysis - Products',
+      description: 'Product Analytics ABC Pareto, attributes, return hotspots, and discount impact',
+    },
+    {
+      name: 'Analysis - Inventory',
+      description: 'Inventory Analytics turnover, stock health, aging, and location utilization',
+    },
+    {
+      name: 'Analysis - Customers',
+      description: 'Customer Analytics RFM segments, retention, acquisition, and credit risk',
+    },
+    {
+      name: 'Analysis - Suppliers',
+      description: 'Supplier Analytics scorecard, acceptance quality, spend trends, and AP aging',
+    },
+    {
+      name: 'Analysis - Profit',
+      description: 'Profit Analytics margin %, markup %, discount erosion, and branch profitability',
+    },
   ],
   paths: {
     '/health': {
@@ -8376,6 +8436,697 @@ export const swaggerSpec = {
         summary: 'Get effective module tree (user override > role default) for a user',
         parameters: [{ name: 'userId', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 200: { description: 'User permission tree fetched successfully' } },
+      },
+    },
+    '/reports/catalog': {
+      get: {
+        tags: ['Reports - Hub'],
+        summary: 'Get full catalog of all 7 report categories and 33 endpoints',
+        responses: { 200: { description: 'Reports catalog fetched successfully' } },
+      },
+    },
+    '/reports/sales/daily': {
+      get: {
+        tags: ['Reports - Sales'],
+        summary: 'Daily Sales Report (gross sales, discounts, returns, net sales, collections)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'timezone', in: 'query', schema: { type: 'string', default: 'Asia/Kolkata' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Daily sales report generated successfully' } },
+      },
+    },
+    '/reports/sales/monthly': {
+      get: {
+        tags: ['Reports - Sales'],
+        summary: 'Monthly Sales Report with optional year or date-range filter',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'year', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'timezone', in: 'query', schema: { type: 'string', default: 'Asia/Kolkata' } },
+        ],
+        responses: { 200: { description: 'Monthly sales report generated successfully' } },
+      },
+    },
+    '/reports/sales/product': {
+      get: {
+        tags: ['Reports - Sales'],
+        summary: 'Sales by Product Report (units sold, returned, cost, gross profit, margin %)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'category_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'brand_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'product_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Sales by product report generated successfully' } },
+      },
+    },
+    '/reports/sales/category': {
+      get: {
+        tags: ['Reports - Sales'],
+        summary: 'Sales by Category Report with revenue share and gross profit',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'category_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Sales by category report generated successfully' } },
+      },
+    },
+    '/reports/sales/brand': {
+      get: {
+        tags: ['Reports - Sales'],
+        summary: 'Sales by Brand Report with revenue share and gross profit',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'brand_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Sales by brand report generated successfully' } },
+      },
+    },
+    '/reports/sales/employee': {
+      get: {
+        tags: ['Reports - Sales'],
+        summary: 'Sales by Employee / Cashier Report',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'user_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Sales by employee report generated successfully' } },
+      },
+    },
+    '/reports/sales/payment': {
+      get: {
+        tags: ['Reports - Sales'],
+        summary: 'Sales by Payment Method Report (gross collected, refunds, net collected)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'payment_method_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+        ],
+        responses: { 200: { description: 'Sales by payment method report generated successfully' } },
+      },
+    },
+    '/reports/purchases/summary': {
+      get: {
+        tags: ['Reports - Purchases'],
+        summary: 'Purchase Summary Report covering POs, GRNs, invoices, payments, and returns',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Purchase summary report generated successfully' } },
+      },
+    },
+    '/reports/purchases/supplier': {
+      get: {
+        tags: ['Reports - Purchases'],
+        summary: 'Purchase by Supplier Report',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'supplier_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Purchase by supplier report generated successfully' } },
+      },
+    },
+    '/reports/purchases/product': {
+      get: {
+        tags: ['Reports - Purchases'],
+        summary: 'Purchase by Product Report',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'product_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'category_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Purchase by product report generated successfully' } },
+      },
+    },
+    '/reports/purchases/returns': {
+      get: {
+        tags: ['Reports - Purchases'],
+        summary: 'Purchase Returns Register Report',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'supplier_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'status', in: 'query', schema: { type: 'string', enum: ['draft', 'posted', 'cancelled'] } },
+          { name: 'settlement_type', in: 'query', schema: { type: 'string', enum: ['supplier_credit', 'refund', 'replacement'] } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Purchase returns report generated successfully' } },
+      },
+    },
+    '/reports/inventory/current': {
+      get: {
+        tags: ['Reports - Inventory'],
+        summary: 'Current Stock Balance Report',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'stock_location_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'category_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'brand_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'include_zero', in: 'query', schema: { type: 'boolean' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Current stock report generated successfully' } },
+      },
+    },
+    '/reports/inventory/movement': {
+      get: {
+        tags: ['Reports - Inventory'],
+        summary: 'Stock Movement Ledger Report',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'stock_location_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'movement_type', in: 'query', schema: { type: 'string' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Stock movement report generated successfully' } },
+      },
+    },
+    '/reports/inventory/valuation': {
+      get: {
+        tags: ['Reports - Inventory'],
+        summary: 'Stock Valuation Report (Cost vs Retail Value & Margin Potential)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'group_by', in: 'query', schema: { type: 'string', enum: ['product', 'variant', 'category', 'location'], default: 'product' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Stock valuation report generated successfully' } },
+      },
+    },
+    '/reports/inventory/low': {
+      get: {
+        tags: ['Reports - Inventory'],
+        summary: 'Low & Out-of-Stock Variants Report',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'threshold', in: 'query', schema: { type: 'number', default: 10 } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Low stock report generated successfully' } },
+      },
+    },
+    '/reports/inventory/dead': {
+      get: {
+        tags: ['Reports - Inventory'],
+        summary: 'Dead Stock Report (stocked variants with zero sales in lookback window)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'dead_days', in: 'query', schema: { type: 'integer', default: 90 } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Dead stock report generated successfully' } },
+      },
+    },
+    '/reports/inventory/fast': {
+      get: {
+        tags: ['Reports - Inventory'],
+        summary: 'Fast Moving Products Report ranked by units sold and daily velocity',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'days', in: 'query', schema: { type: 'integer', default: 30 } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Fast moving products report generated successfully' } },
+      },
+    },
+    '/reports/inventory/slow': {
+      get: {
+        tags: ['Reports - Inventory'],
+        summary: 'Slow Moving Products Report',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'days', in: 'query', schema: { type: 'integer', default: 30 } },
+          { name: 'slow_threshold', in: 'query', schema: { type: 'number', default: 5 } },
+          { name: 'include_zero_sales', in: 'query', schema: { type: 'boolean', default: true } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Slow moving products report generated successfully' } },
+      },
+    },
+    '/reports/customers/sales': {
+      get: {
+        tags: ['Reports - Customers'],
+        summary: 'Customer Sales Report',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'customer_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Customer sales report generated successfully' } },
+      },
+    },
+    '/reports/customers/due': {
+      get: {
+        tags: ['Reports - Customers'],
+        summary: 'Customer Due / Receivable Report',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'customer_group_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'include_zero', in: 'query', schema: { type: 'boolean', default: false } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Customer due report generated successfully' } },
+      },
+    },
+    '/reports/customers/statements': {
+      get: {
+        tags: ['Reports - Customers'],
+        summary: 'Customer Ledger Statement Report (directory or individual opening/running/closing balance)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'customer_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'transaction_type', in: 'query', schema: { type: 'string' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Customer statement report generated successfully' } },
+      },
+    },
+    '/reports/suppliers/purchases': {
+      get: {
+        tags: ['Reports - Suppliers'],
+        summary: 'Supplier Purchases Report',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'supplier_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Supplier purchases report generated successfully' } },
+      },
+    },
+    '/reports/suppliers/due': {
+      get: {
+        tags: ['Reports - Suppliers'],
+        summary: 'Supplier Due / Payable Report',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'supplier_group_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'include_zero', in: 'query', schema: { type: 'boolean', default: false } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Supplier due report generated successfully' } },
+      },
+    },
+    '/reports/suppliers/statements': {
+      get: {
+        tags: ['Reports - Suppliers'],
+        summary: 'Supplier Ledger Statement Report (directory or individual opening/running/closing balance)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'supplier_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'transaction_type', in: 'query', schema: { type: 'string' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Supplier statement report generated successfully' } },
+      },
+    },
+    '/reports/finance/income': {
+      get: {
+        tags: ['Reports - Finance'],
+        summary: 'Income Report (POS collections, customer receipts, net sales revenue)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+        ],
+        responses: { 200: { description: 'Income report generated successfully' } },
+      },
+    },
+    '/reports/finance/expense': {
+      get: {
+        tags: ['Reports - Finance'],
+        summary: 'Expense Report (supplier purchases, refunds, supplier disbursements, active payroll baseline)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+        ],
+        responses: { 200: { description: 'Expense report generated successfully' } },
+      },
+    },
+    '/reports/finance/cash': {
+      get: {
+        tags: ['Reports - Finance'],
+        summary: 'Cash Report (POS cash drawer sessions & cash inflow/outflow ledger)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'pos_register_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Cash report generated successfully' } },
+      },
+    },
+    '/reports/finance/bank': {
+      get: {
+        tags: ['Reports - Finance'],
+        summary: 'Bank Report (company bank accounts & digital/bank transaction ledger)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'bank_account_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Bank report generated successfully' } },
+      },
+    },
+    '/reports/finance/pl': {
+      get: {
+        tags: ['Reports - Finance'],
+        summary: 'Profit & Loss Report (Revenue, COGS, Gross Profit, Operating Cost, Net Profit)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+        ],
+        responses: { 200: { description: 'Profit & Loss report generated successfully' } },
+      },
+    },
+    '/reports/tax/summary': {
+      get: {
+        tags: ['Reports - Tax'],
+        summary: 'Tax Summary Report (Output GST vs Input GST Credit & Net Payable)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+        ],
+        responses: { 200: { description: 'Tax summary report generated successfully' } },
+      },
+    },
+    '/reports/tax/gst-sales': {
+      get: {
+        tags: ['Reports - Tax'],
+        summary: 'GST Sales Register Report (GSTR-1 B2B & B2C)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'supply_type', in: 'query', schema: { type: 'string', enum: ['all', 'B2B', 'B2C'], default: 'all' } },
+          { name: 'customer_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'GST sales report generated successfully' } },
+      },
+    },
+    '/reports/tax/gst-purchases': {
+      get: {
+        tags: ['Reports - Tax'],
+        summary: 'GST Purchases ITC Register Report (GSTR-2/3B)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'supply_type', in: 'query', schema: { type: 'string', enum: ['all', 'B2B', 'B2C'], default: 'all' } },
+          { name: 'supplier_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'GST purchases report generated successfully' } },
+      },
+    },
+    '/reports/tax/collection': {
+      get: {
+        tags: ['Reports - Tax'],
+        summary: 'Tax Collection Report (GST Slab-wise & Daily Tax Breakdown)',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+        ],
+        responses: { 200: { description: 'Tax collection report generated successfully' } },
+      },
+    },
+    '/analysis/catalog': {
+      get: {
+        tags: ['Analysis - Hub'],
+        summary: 'List all 6 Analytics sections and endpoints',
+        responses: { 200: { description: 'Analytics catalog fetched successfully' } },
+      },
+    },
+    '/analysis/overview': {
+      get: {
+        tags: ['Analysis - Hub'],
+        summary: 'Executive KPI snapshot across Sales, Products, Inventory, Customers, Suppliers, and Profit',
+        parameters: [
+          { name: 'company_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'branch_id', in: 'query', schema: { type: 'integer' } },
+          { name: 'days', in: 'query', schema: { type: 'integer', default: 30 } },
+          { name: 'from_date', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to_date', in: 'query', schema: { type: 'string', format: 'date' } },
+        ],
+        responses: { 200: { description: 'Executive analytics snapshot fetched successfully' } },
+      },
+    },
+    '/analysis/sales': {
+      get: {
+        tags: ['Analysis - Sales'],
+        summary: 'Sales Analytics Overview (KPI growth, trends, peak hours, channels, branches, tenders)',
+        responses: { 200: { description: 'Sales analytics fetched successfully' } },
+      },
+    },
+    '/analysis/sales/trends': {
+      get: {
+        tags: ['Analysis - Sales'],
+        summary: 'Sales trend series (day | week | month) with previous-period growth',
+        parameters: [
+          { name: 'granularity', in: 'query', schema: { type: 'string', enum: ['day', 'week', 'month'], default: 'day' } },
+          { name: 'sale_type', in: 'query', schema: { type: 'string', enum: ['all', 'pos', 'invoice'], default: 'all' } },
+        ],
+        responses: { 200: { description: 'Sales trend analytics fetched successfully' } },
+      },
+    },
+    '/analysis/sales/peak-hours': {
+      get: {
+        tags: ['Analysis - Sales'],
+        summary: 'Hourly (0-23) and Weekday (Sun-Sat) POS billing distribution',
+        responses: { 200: { description: 'Peak hours analytics fetched successfully' } },
+      },
+    },
+    '/analysis/sales/channels': {
+      get: {
+        tags: ['Analysis - Sales'],
+        summary: 'POS vs Tax Invoice channels, registers, payment mix, and branch performance',
+        responses: { 200: { description: 'Sales channels and branch analytics fetched successfully' } },
+      },
+    },
+    '/analysis/products': {
+      get: {
+        tags: ['Analysis - Products'],
+        summary: 'Product Analytics Overview (catalog KPIs, ABC Pareto, attributes, return hotspots)',
+        responses: { 200: { description: 'Product analytics fetched successfully' } },
+      },
+    },
+    '/analysis/products/abc': {
+      get: {
+        tags: ['Analysis - Products'],
+        summary: 'ABC Pareto revenue classification across products (A <= 80%, B <= 95%, C > 95%)',
+        parameters: [{ name: 'abc_class', in: 'query', schema: { type: 'string', enum: ['all', 'A', 'B', 'C'], default: 'all' } }],
+        responses: { 200: { description: 'Product ABC analytics fetched successfully' } },
+      },
+    },
+    '/analysis/products/attributes': {
+      get: {
+        tags: ['Analysis - Products'],
+        summary: 'Apparel sales breakdown across categories, brands, colors, and materials',
+        responses: { 200: { description: 'Product attribute analytics fetched successfully' } },
+      },
+    },
+    '/analysis/products/returns-discounts': {
+      get: {
+        tags: ['Analysis - Products'],
+        summary: 'Return reason breakdown, stock disposition, return hotspots, and discount margin impact',
+        responses: { 200: { description: 'Product return and discount analytics fetched successfully' } },
+      },
+    },
+    '/analysis/inventory': {
+      get: {
+        tags: ['Analysis - Inventory'],
+        summary: 'Inventory Analytics Overview (turnover ratio, DOH, stock health, aging, locations)',
+        responses: { 200: { description: 'Inventory analytics fetched successfully' } },
+      },
+    },
+    '/analysis/inventory/turnover': {
+      get: {
+        tags: ['Analysis - Inventory'],
+        summary: 'Product inventory turnover ratio, sell-through %, and days of cover',
+        responses: { 200: { description: 'Inventory turnover analytics fetched successfully' } },
+      },
+    },
+    '/analysis/inventory/health-aging': {
+      get: {
+        tags: ['Analysis - Inventory'],
+        summary: 'Stock health buckets, aging (0-30/31-60/61-90/90+ days), and location utilization',
+        responses: { 200: { description: 'Inventory health and aging analytics fetched successfully' } },
+      },
+    },
+    '/analysis/customers': {
+      get: {
+        tags: ['Analysis - Customers'],
+        summary: 'Customer Analytics Overview (repeat rate, RFM segments, groups, acquisition, top buyers)',
+        responses: { 200: { description: 'Customer analytics fetched successfully' } },
+      },
+    },
+    '/analysis/customers/segments': {
+      get: {
+        tags: ['Analysis - Customers'],
+        summary: 'RFM segmentation (Champions, Loyal, Regular, At Risk, No Purchase) & group spend',
+        responses: { 200: { description: 'Customer segmentation analytics fetched successfully' } },
+      },
+    },
+    '/analysis/customers/retention-risk': {
+      get: {
+        tags: ['Analysis - Customers'],
+        summary: 'Repeat buyer retention, dormant customer churn risk, and credit limit utilization',
+        responses: { 200: { description: 'Customer retention and risk analytics fetched successfully' } },
+      },
+    },
+    '/analysis/suppliers': {
+      get: {
+        tags: ['Analysis - Suppliers'],
+        summary: 'Supplier Analytics Overview (scorecard, quality acceptance, lead time, spend trends, AP aging)',
+        responses: { 200: { description: 'Supplier analytics fetched successfully' } },
+      },
+    },
+    '/analysis/suppliers/performance': {
+      get: {
+        tags: ['Analysis - Suppliers'],
+        summary: 'Weighted 0-100 supplier scorecard (acceptance %, on-time %, return rate %)',
+        responses: { 200: { description: 'Supplier performance scorecard fetched successfully' } },
+      },
+    },
+    '/analysis/suppliers/spend-payables': {
+      get: {
+        tags: ['Analysis - Suppliers'],
+        summary: 'Monthly procurement spend, group distribution, and unpaid invoice AP aging buckets',
+        responses: { 200: { description: 'Supplier spend and payables analytics fetched successfully' } },
+      },
+    },
+    '/analysis/profit': {
+      get: {
+        tags: ['Analysis - Profit'],
+        summary: 'Profit Analytics Overview (gross/net profit growth, margin %, markup %, category & branch profit)',
+        responses: { 200: { description: 'Profit analytics fetched successfully' } },
+      },
+    },
+    '/analysis/profit/margins': {
+      get: {
+        tags: ['Analysis - Profit'],
+        summary: 'Category, brand, top-profit, and lowest-margin product profitability breakdown',
+        responses: { 200: { description: 'Profit margin analytics fetched successfully' } },
+      },
+    },
+    '/analysis/profit/trends-branches': {
+      get: {
+        tags: ['Analysis - Profit'],
+        summary: 'Daily/monthly profit margin trajectory and branch profitability comparison',
+        responses: { 200: { description: 'Profit trends and branch analytics fetched successfully' } },
       },
     },
   },

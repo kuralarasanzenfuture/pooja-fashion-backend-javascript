@@ -1,0 +1,458 @@
+{
+  "info": {
+    "_postman_id": "pooja-fashion-reports-v1",
+    "name": "Pooja Fashion - ERP Reports API",
+    "description": "Complete Postman v2.1 collection covering the Reports Catalog plus all 33 ERP Report endpoints across Sales, Purchases, Inventory, Customers, Suppliers, Finance, and Tax.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{auth_token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "0. Auth & Catalog",
+      "item": [
+        {
+          "name": "0.1 Login (Auto-Save JWT Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const token = pm.response.json()?.data?.tokens?.accessToken;",
+                  "  if (token) pm.collectionVariables.set('auth_token', token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"identifier\": \"superadmin\",\n  \"password\": \"SuperAdmin@123\"\n}" },
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "0.2 Get Reports Catalog",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/reports/catalog", "host": ["{{base_url}}"], "path": ["api", "reports", "catalog"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Sales Reports",
+      "item": [
+        {
+          "name": "1.1 Daily Sales",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/sales/daily?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}&timezone={{timezone}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "sales", "daily"]
+            }
+          }
+        },
+        {
+          "name": "1.2 Monthly Sales",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/sales/monthly?company_id={{company_id}}&year={{year}}&timezone={{timezone}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "sales", "monthly"]
+            }
+          }
+        },
+        {
+          "name": "1.3 Sales by Product",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/sales/product?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "sales", "product"]
+            }
+          }
+        },
+        {
+          "name": "1.4 Sales by Category",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/sales/category?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "sales", "category"]
+            }
+          }
+        },
+        {
+          "name": "1.5 Sales by Brand",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/sales/brand?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "sales", "brand"]
+            }
+          }
+        },
+        {
+          "name": "1.6 Sales by Employee",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/sales/employee?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "sales", "employee"]
+            }
+          }
+        },
+        {
+          "name": "1.7 Sales by Payment Method",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/sales/payment?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "sales", "payment"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Purchase Reports",
+      "item": [
+        {
+          "name": "2.1 Purchase Summary",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/purchases/summary?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "purchases", "summary"]
+            }
+          }
+        },
+        {
+          "name": "2.2 Purchase by Supplier",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/purchases/supplier?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "purchases", "supplier"]
+            }
+          }
+        },
+        {
+          "name": "2.3 Purchase by Product",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/purchases/product?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "purchases", "product"]
+            }
+          }
+        },
+        {
+          "name": "2.4 Purchase Returns",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/purchases/returns?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "purchases", "returns"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Inventory Reports",
+      "item": [
+        {
+          "name": "3.1 Current Stock",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/inventory/current?company_id={{company_id}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "inventory", "current"]
+            }
+          }
+        },
+        {
+          "name": "3.2 Stock Movement",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/inventory/movement?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "inventory", "movement"]
+            }
+          }
+        },
+        {
+          "name": "3.3 Stock Valuation",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/inventory/valuation?company_id={{company_id}}&group_by=product&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "inventory", "valuation"]
+            }
+          }
+        },
+        {
+          "name": "3.4 Low Stock",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/inventory/low?company_id={{company_id}}&threshold=10&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "inventory", "low"]
+            }
+          }
+        },
+        {
+          "name": "3.5 Dead Stock",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/inventory/dead?company_id={{company_id}}&dead_days=90&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "inventory", "dead"]
+            }
+          }
+        },
+        {
+          "name": "3.6 Fast Moving Products",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/inventory/fast?company_id={{company_id}}&days=30&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "inventory", "fast"]
+            }
+          }
+        },
+        {
+          "name": "3.7 Slow Moving Products",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/inventory/slow?company_id={{company_id}}&days=30&slow_threshold=5&include_zero_sales=true&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "inventory", "slow"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Customer Reports",
+      "item": [
+        {
+          "name": "4.1 Customer Sales",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/customers/sales?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "customers", "sales"]
+            }
+          }
+        },
+        {
+          "name": "4.2 Customer Due",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/customers/due?company_id={{company_id}}&include_zero=false&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "customers", "due"]
+            }
+          }
+        },
+        {
+          "name": "4.3 Customer Statements",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/customers/statements?company_id={{company_id}}&customer_id=1&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "customers", "statements"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Supplier Reports",
+      "item": [
+        {
+          "name": "5.1 Supplier Purchases",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/suppliers/purchases?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "suppliers", "purchases"]
+            }
+          }
+        },
+        {
+          "name": "5.2 Supplier Due",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/suppliers/due?company_id={{company_id}}&include_zero=false&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "suppliers", "due"]
+            }
+          }
+        },
+        {
+          "name": "5.3 Supplier Statements",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/suppliers/statements?company_id={{company_id}}&supplier_id=1&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "suppliers", "statements"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Finance Reports",
+      "item": [
+        {
+          "name": "6.1 Income Report",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/finance/income?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "finance", "income"]
+            }
+          }
+        },
+        {
+          "name": "6.2 Expense Report",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/finance/expense?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "finance", "expense"]
+            }
+          }
+        },
+        {
+          "name": "6.3 Cash Report",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/finance/cash?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "finance", "cash"]
+            }
+          }
+        },
+        {
+          "name": "6.4 Bank Report",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/finance/bank?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "finance", "bank"]
+            }
+          }
+        },
+        {
+          "name": "6.5 Profit & Loss",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/finance/pl?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "finance", "pl"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Tax Reports",
+      "item": [
+        {
+          "name": "7.1 Tax Summary",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/tax/summary?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "tax", "summary"]
+            }
+          }
+        },
+        {
+          "name": "7.2 GST Sales",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/tax/gst-sales?company_id={{company_id}}&supply_type=all&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "tax", "gst-sales"]
+            }
+          }
+        },
+        {
+          "name": "7.3 GST Purchases",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/tax/gst-purchases?company_id={{company_id}}&supply_type=all&from_date={{from_date}}&to_date={{to_date}}&page=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "tax", "gst-purchases"]
+            }
+          }
+        },
+        {
+          "name": "7.4 Tax Collection",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports/tax/collection?company_id={{company_id}}&from_date={{from_date}}&to_date={{to_date}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "tax", "collection"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:5000" },
+    { "key": "auth_token", "value": "" },
+    { "key": "company_id", "value": "1" },
+    { "key": "branch_id", "value": "1" },
+    { "key": "from_date", "value": "2026-01-01" },
+    { "key": "to_date", "value": "2026-12-31" },
+    { "key": "year", "value": "2026" },
+    { "key": "timezone", "value": "Asia/Kolkata" }
+  ]
+}

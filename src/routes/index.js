@@ -109,6 +109,8 @@ import permissionsRoutes, {
   userPermissionRoutes,
 } from '../modules/permissions/permissions.routes.js';
 import auditLogRoutes from '../modules/auditLogs/auditLog.routes.js';
+import reportsRoutes from '../modules/reports/reports.routes.js';
+import analysisRoutes from '../modules/analysis/analysis.routes.js';
 import authRoutes from '../modules/auth/auth.routes.js';
 
 const router = Router();
@@ -250,6 +252,9 @@ router.use('/role_permissions', rolePermissionRoutes);
 router.use('/user-permissions', userPermissionRoutes);
 router.use('/user_permissions', userPermissionRoutes);
 router.use('/permissions', permissionsRoutes);
+router.use('/reports', reportsRoutes);
+router.use('/analysis', analysisRoutes);
+router.use('/analytics', analysisRoutes);
 router.use('/audit-logs', auditLogRoutes);
 router.use('/audit_logs', auditLogRoutes);
 
@@ -339,6 +344,9 @@ router.use('/v1/permissions', permissionsRoutes);
 router.use('/v1/user-sessions', userSessionsRoutes);
 router.use('/v1/login-history', loginHistoryRoutes);
 router.use('/v1/password-history', passwordHistoryRoutes);
+router.use('/v1/reports', reportsRoutes);
+router.use('/v1/analysis', analysisRoutes);
+router.use('/v1/analytics', analysisRoutes);
 router.use('/v1/audit-logs', auditLogRoutes);
 
 export default router;
